@@ -26,7 +26,7 @@ async function initAppImpl() {
       if (shared) useStore.getState().set({ montage: shared.montage, display: { ...useStore.getState().display, ...shared.display } });
       else console.warn('битый permalink проигнорирован');
     }
-    const presets = await (await fetch('/assets/presets.json')).json();
+    const presets = await (await fetch(import.meta.env.BASE_URL + 'assets/presets.json')).json();
     useStore.getState().set({ presets });
     const model = await loadModel();
     const names = new Set(model.manifest.landmarks.map((x) => x.name));

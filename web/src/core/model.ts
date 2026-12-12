@@ -1,7 +1,7 @@
 import { parseStimsimBin, sha256Hex } from './stimsimBin';
 import type { MeshBundle, ModelManifest } from './types';
 
-export async function loadModel(base = '/assets/'): Promise<MeshBundle> {
+export async function loadModel(base = import.meta.env.BASE_URL + 'assets/'): Promise<MeshBundle> {
   const params = new URLSearchParams(window.location.search);
   const modelName = params.get('model') ?? 'head';
   const manifestFile = modelName === 'sphere' ? 'model-sphere.json' : modelName === 'head' ? 'model-head.json' : `${modelName}.json`;

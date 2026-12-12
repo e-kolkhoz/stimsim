@@ -29,6 +29,8 @@ npm run build        # typecheck + production build в web/dist/
 
 Содержимое `web/dist/` — полностью статический сайт: его можно выложить на любой статический хостинг (GitHub Pages, nginx, объектное хранилище) без какого-либо серверного кода.
 
+Деплой на сервер автора (nginx, `e-kolkhoz.duckdns.org/stimsim/`): `./deploy.sh` — собирает с base-путём `/stimsim/`, предсжимает gzip и заливает по rsync (сервер слабый, поэтому сборка локальная). Пути внутри приложения относительные (`import.meta.env.BASE_URL`), поэтому сборка работает и в корне домена, и в подкаталоге.
+
 Релизная сборка (прогоняет тесты солвера, веб-тесты, golden check и собирает versioned-архив `build/stimsim-$VERSION.zip`):
 
 ```bash
