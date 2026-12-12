@@ -139,7 +139,9 @@ pub struct ElectrodeSelectionSpec {
     pub h_mm: Option<f64>,
     #[serde(default)]
     pub rot_deg: f64,
-    pub tissue_id: u8,
+    pub tissue_id: Option<u8>,
+    #[serde(default)]
+    pub tissue_ids: Option<Vec<u8>>,
 }
 
 fn norm3(a: [f64; 3]) -> f64 {
@@ -176,7 +178,13 @@ pub fn select_electrode_faces(
     let (cr, sr) = (rot.cos(), rot.sin());
     let mut out = Vec::new();
     for (fi, f) in boundary.iter().enumerate() {
-        if mesh.tet_tissue[f.tet as usize] != spec.tissue_id {
+        let tid = mesh.tet_tissue[f.tet as usize];
+        let tissue_ok = if let Some(ids) = &spec.tissue_ids {
+            ids.contains(&tid)
+        } else {
+            spec.tissue_id == Some(tid)
+        };
+        if !tissue_ok {
             continue;
         }
         let (_, nf) = face_area_normal(mesh, f);
@@ -371,6 +379,33 @@ pub fn sample_point_in_mesh(
             e[2] as f32,
             0.0,
         ];
+    }
+    out
+}
+
+pub fn sample_points_in_mesh(
+    mesh: &Mesh,
+    grid: &SpatialGrid,
+    solution: &Solution,
+    xyz: &[f64],
+    normals: Option<&[f64]>,
+) -> Vec<f32> {
+    let n = xyz.len() / 3;
+    let stride = if normals.is_some() { 5 } else { 4 };
+    let mut out = vec![f32::NAN; n * stride];
+    for i in 0..n {
+        let s = sample_point_in_mesh(mesh, grid, solution, xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]);
+        let o = i * stride;
+        out[o] = s[0];
+        out[o + 1] = s[1];
+        out[o + 2] = s[2];
+        out[o + 3] = s[3];
+        if let Some(ns) = normals {
+            if s[0].is_finite() {
+                let en = -(s[4] as f64 * ns[i * 3] + s[5] as f64 * ns[i * 3 + 1] + s[6] as f64 * ns[i * 3 + 2]);
+                out[o + 4] = en as f32;
+            }
+        }
     }
     out
 }

@@ -23,7 +23,19 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
       <h3>Электрод {index + 1} {polarityMark}</h3>
       <label>Точка
         <select value={e.landmark} onChange={(x) => update({ landmark: x.target.value })}>
-          {model?.manifest.landmarks.map((l) => <option key={l.name} value={l.name}>{l.name}</option>)}
+          {(() => {
+            const ls = model?.manifest.landmarks ?? [];
+            const grouped = ls.some((l) => l.group);
+            if (!grouped) return ls.map((l) => <option key={l.name} value={l.name}>{l.name}</option>);
+            const groups: [string, typeof ls][] = [
+              ['10-20', ls.filter((l) => l.system === '10-20')],
+              ['10-10 (остальные)', ls.filter((l) => l.group !== 'extracephalic' && l.system !== '10-20')],
+              ['Экстрацефальные', ls.filter((l) => l.group === 'extracephalic')],
+            ];
+            return groups.filter(([, a]) => a.length).map(([name, a]) => (
+              <optgroup key={name} label={name}>{a.map((l) => <option key={l.name} value={l.name}>{l.name_ru ? `${l.name} — ${l.name_ru}` : l.name}</option>)}</optgroup>
+            ));
+          })()}
         </select>
       </label>
       <label>Форма
@@ -116,6 +128,8 @@ export function RightPanel() {
   const bbox = useStore((s) => s.bbox);
   const probe = useStore((s) => s.probe);
   const model = useStore((s) => s.model);
+  const roiVisible = useStore((s) => s.roiVisible);
+  const set = useStore((s) => s.set);
   const tissue = probe && model?.manifest.tissues.find((t) => t.id === Math.round(probe.tissueId));
   return (
     <aside className="panel right">
@@ -168,6 +182,17 @@ export function RightPanel() {
         <button onClick={() => setDisplay({ sliceFlip: !display.sliceFlip })}>Перевернуть сторону отсечения</button>
         <div className="small">На плоском срезе знаковая компонента показана модулем: нормаль коры в плоскости не определена.</div>
       </section>
+      {model && model.manifest.rois.length > 0 && (
+        <section className="card">
+          <h3>Подкорка</h3>
+          {model.manifest.rois.filter((r) => r.group !== 'кора' && r.group !== 'cortex').map((r) => (
+            <label key={r.key} className="check">
+              <input type="checkbox" checked={roiVisible[r.key] ?? false} onChange={(x) => set({ roiVisible: { ...roiVisible, [r.key]: x.target.checked } })} />
+              <span style={{ color: r.color }}>●</span> {r.name_ru}
+            </label>
+          ))}
+        </section>
+      )}
       <section className="card">
         <h3>Probe</h3>
         {probe && Number.isFinite(probe.tissueId) ? (

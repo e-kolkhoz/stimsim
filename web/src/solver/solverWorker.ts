@@ -4,6 +4,8 @@ import type { WorkerRequest, WorkerResponse } from '../core/workerMessages';
 
 let solver: Solver | null = null;
 let gmTissue = 1;
+let cortexXyz: Float32Array | null = null;
+let cortexNormals: Float32Array | null = null;
 
 function respond(id: number, ok: boolean, result?: any, error?: string) {
   const msg: WorkerResponse = ok ? { id, ok: true, result } : { id, ok: false, error: error || 'error' };
@@ -24,6 +26,8 @@ async function handle(req: WorkerRequest): Promise<any> {
     await init();
     const t0 = performance.now();
     gmTissue = req.gmTissue;
+    cortexXyz = req.cortexXyz ?? null;
+    cortexNormals = req.cortexNormals ?? null;
     solver = new Solver(req.nodes, req.tets, req.tetTissue, req.tissueSigma);
     return { initMs: performance.now() - t0, solverVersion: solver_version() };
   }
@@ -43,6 +47,7 @@ async function handle(req: WorkerRequest): Promise<any> {
         solveMs,
         nodeValues: solver.node_values_in_tissue(gmTissue),
         surfaceEn: solver.surface_normal_component(gmTissue),
+        cortexSamples: cortexXyz && cortexNormals ? solver.sample_points_en(Float64Array.from(cortexXyz), Float64Array.from(cortexNormals)) : undefined,
       };
       out.free();
       return result;
@@ -62,6 +67,12 @@ async function handle(req: WorkerRequest): Promise<any> {
     }
     case 'tissueSurface':
       return solver.tissue_surface(req.tissueId);
+    case 'outerSurface':
+      return solver.outer_surface();
+    case 'samplePoints':
+      return solver.sample_points(Float64Array.from(req.xyz));
+    case 'samplePointsEn':
+      return solver.sample_points_en(Float64Array.from(req.xyz), Float64Array.from(req.normals));
     case 'nodeValues':
       return solver.node_values_in_tissue(req.tissueId);
     case 'surfaceEn':

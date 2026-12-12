@@ -142,6 +142,15 @@ impl StimsimBin {
             .collect())
     }
 
+    pub fn u16_array(&self, name: &str) -> Result<Vec<u16>, BinError> {
+        let d = self.desc(name, "u16")?;
+        Ok(self
+            .slice(d, 2)?
+            .chunks_exact(2)
+            .map(|x| u16::from_le_bytes(x.try_into().unwrap()))
+            .collect())
+    }
+
     pub fn u8_array(&self, name: &str) -> Result<Vec<u8>, BinError> {
         let d = self.desc(name, "u8")?;
         Ok(self.slice(d, 1)?.to_vec())

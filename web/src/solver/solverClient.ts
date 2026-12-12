@@ -32,7 +32,16 @@ export class SolverClient {
     const tetTissue = model.tetTissue.slice();
     const sigma = model.tissueSigma.slice();
     const gmTissue = model.manifest.tissues.find((t) => t.role === 'gm')?.id ?? 1;
-    return this.call({ cmd: 'init', nodes, tets, tetTissue, tissueSigma: sigma, gmTissue }, [nodes.buffer, tets.buffer, tetTissue.buffer, sigma.buffer]);
+    let cortexXyz: Float32Array | undefined;
+    let cortexNormals: Float32Array | undefined;
+    const transfer: Transferable[] = [nodes.buffer, tets.buffer, tetTissue.buffer, sigma.buffer];
+    if (model.cortexVerts && model.cortexNormals) {
+      cortexXyz = new Float32Array(model.cortexVerts.length);
+      cortexNormals = model.cortexNormals.slice();
+      for (let i = 0; i < cortexXyz.length; i++) cortexXyz[i] = model.cortexVerts[i] - model.cortexNormals[i];
+      transfer.push(cortexXyz.buffer, cortexNormals.buffer);
+    }
+    return this.call({ cmd: 'init', nodes, tets, tetTissue, tissueSigma: sigma, gmTissue, cortexXyz, cortexNormals }, transfer);
   }
 
   selectElectrode(spec: unknown): Promise<Uint32Array> { return this.call({ cmd: 'selectElectrode', spec }); }
@@ -41,6 +50,9 @@ export class SolverClient {
   samplePlane(axis: number, offset: number, nu = 192, nv = 192): Promise<Float32Array> { return this.call({ cmd: 'samplePlane', axis, offset, nu, nv }); }
   samplePoint(x: number, y: number, z: number): Promise<any> { return this.call({ cmd: 'samplePoint', x, y, z }); }
   tissueSurface(tissueId: number): Promise<Uint32Array> { return this.call({ cmd: 'tissueSurface', tissueId }); }
+  outerSurface(): Promise<Uint32Array> { return this.call({ cmd: 'outerSurface' }); }
+  samplePoints(xyz: Float32Array): Promise<Float32Array> { const a=xyz.slice(); return this.call({ cmd: 'samplePoints', xyz: a }, [a.buffer]); }
+  samplePointsEn(xyz: Float32Array, normals: Float32Array): Promise<Float32Array> { const a=xyz.slice(), b=normals.slice(); return this.call({ cmd: 'samplePointsEn', xyz: a, normals: b }, [a.buffer,b.buffer]); }
   version(): Promise<string> { return this.call({ cmd: 'version' }); }
   terminate() { this.worker.terminate(); }
 }

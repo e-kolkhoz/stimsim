@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use stimsim_solver::analysis::{
     extract_tissue_surface, node_values_in_tissue, sample_plane_in_mesh, sample_point_in_mesh,
-    select_electrode_faces, surface_normal_component, ElectrodeSelectionSpec, SpatialGrid,
+    sample_points_in_mesh, select_electrode_faces, surface_normal_component, ElectrodeSelectionSpec, SpatialGrid,
 };
 use stimsim_solver::binio::StimsimBin;
 use stimsim_solver::fem::{assemble, extract_boundary_faces, face_area_normal, solve};
@@ -31,7 +31,8 @@ fn test_solution(
         w_mm: None,
         h_mm: None,
         rot_deg: 0.0,
-        tissue_id: 4,
+        tissue_id: Some(4),
+        tissue_ids: None,
     };
     let mut spec_s = spec_n.clone();
     spec_s.center = [0.0, 0.0, -95.0];
@@ -97,7 +98,8 @@ fn test_electrode_selection_area_circle() {
         w_mm: None,
         h_mm: None,
         rot_deg: 0.0,
-        tissue_id: 4,
+        tissue_id: Some(4),
+        tissue_ids: None,
     };
     let faces = select_electrode_faces(&mesh, &boundary, &spec).unwrap();
     let area_m2: f64 = faces
@@ -168,4 +170,38 @@ fn test_solution_derived_surfaces_and_sampling() {
         plane[center_idx].is_finite(),
         "plane center must be inside mesh"
     );
+}
+
+#[test]
+fn test_batch_sampling_and_tissue_list_selection() {
+    let mesh = load();
+    let (_, boundary, sol) = test_solution(&mesh);
+    let grid = SpatialGrid::new(&mesh);
+    let xyz = vec![0.0, 0.0, 0.0, 200.0, 0.0, 0.0];
+    let normals = vec![0.0, 0.0, 1.0, 1.0, 0.0, 0.0];
+    let plain = sample_points_in_mesh(&mesh, &grid, &sol, &xyz, None);
+    assert_eq!(plain.len(), 8);
+    assert_eq!(plain[0] as u8, 1);
+    assert!(plain[4].is_nan());
+    let en = sample_points_in_mesh(&mesh, &grid, &sol, &xyz, Some(&normals));
+    assert_eq!(en.len(), 10);
+    assert!(en[4].is_finite());
+    assert!(en[9].is_nan());
+
+    let mut spec = ElectrodeSelectionSpec {
+        center: [0.0, 0.0, 95.0],
+        normal: [0.0, 0.0, 1.0],
+        shape: "circle".into(),
+        d_mm: Some(20.0),
+        w_mm: None,
+        h_mm: None,
+        rot_deg: 0.0,
+        tissue_id: None,
+        tissue_ids: Some(vec![4, 7]),
+    };
+    let with_list = select_electrode_faces(&mesh, &boundary, &spec).unwrap();
+    spec.tissue_ids = None;
+    spec.tissue_id = Some(4);
+    let single = select_electrode_faces(&mesh, &boundary, &spec).unwrap();
+    assert_eq!(with_list, single);
 }

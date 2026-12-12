@@ -20,12 +20,25 @@ async function initAppImpl() {
   try {
     st.set({ status: 'загрузка модели…', error: undefined });
     const model = await loadModel();
+    const names = new Set(model.manifest.landmarks.map((x) => x.name));
+    const cur = useStore.getState().montage;
+    if (!cur.electrodes.every((e) => names.has(e.landmark))) {
+      const preferred = model.manifest.model_version.startsWith('1.') ? ['F3', 'Cz'] : Array.from(names).slice(0, 2);
+      if (preferred.every((x) => names.has(x))) {
+        const electrodes = cur.electrodes.map((e, i) => ({ ...e, landmark: preferred[i] })) as typeof cur.electrodes;
+        useStore.getState().setMontage({ ...cur, electrodes });
+      }
+    }
     const client = new SolverClient();
     useStore.getState().set({ model, client, status: 'инициализация FEM…' });
     const init = await client.init(model);
     const gm = model.manifest.tissues.find((t) => t.role === 'gm')!;
     const skin = model.manifest.tissues.find((t) => t.role === 'skin')!;
-    const [gmSurface, skinSurface] = await Promise.all([client.tissueSurface(gm.id), client.tissueSurface(skin.id)]);
+    const hasTorso = model.manifest.tissues.some((t) => t.name === 'torso');
+    const [gmSurface, skinSurface] = await Promise.all([
+      model.cortexVerts ? Promise.resolve(undefined) : client.tissueSurface(gm.id),
+      hasTorso ? client.outerSurface() : client.tissueSurface(skin.id),
+    ]);
     const initMs = performance.now() - initT0;
     useStore.getState().set({
       gmSurface,
@@ -58,6 +71,7 @@ export function electrodeSelectionSpec(model: MeshBundle, e: ElectrodeSpec) {
     w_mm: e.w_mm,
     h_mm: e.h_mm,
     rot_deg: e.rot_deg,
+    tissue_ids: model.manifest.tissues.filter((t) => t.role === 'skin').map((t) => t.id),
     tissue_id: skin.id,
   };
 }
@@ -85,11 +99,17 @@ export async function runSolve() {
       bc: { Cem: { z_ohm_m2: CONTACT_Z[e.contact] } },
     }));
     const out = await client.solve(JSON.stringify(electrodes));
+    const roiSamples: Record<string, Float32Array> = {};
+    for (const [key, surf] of Object.entries(model.roiSurfaces)) {
+      if (surf.verts.length) roiSamples[key] = await client.samplePoints(surf.verts);
+    }
     if (seq !== solveSeq) return;
     useStore.getState().set({
       result: {
         nodeValues: out.nodeValues,
         surfaceEn: out.surfaceEn,
+        cortexSamples: out.cortexSamples,
+        roiSamples,
         electrodeFaces: [faces[0], faces[1]],
         stats: {
           iterations: out.iterations,

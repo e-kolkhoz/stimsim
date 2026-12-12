@@ -5,7 +5,9 @@ dist/
 build/
 *.bin
 !solver-wasm/tests/data/*.bin
+!web/public/assets/*.bin
 data/raw/
+data/work/
 __pycache__/
 *.pyc
 solver-wasm/pkg/

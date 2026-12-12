@@ -6,6 +6,8 @@ import { SolverClient } from '../solver/solverClient';
 export interface ResultState {
   nodeValues?: Float32Array;
   surfaceEn?: Float32Array;
+  cortexSamples?: Float32Array;
+  roiSamples?: Record<string, Float32Array>;
   stats?: SolveStats;
   electrodeFaces: [Uint32Array?, Uint32Array?];
   solvedKey?: string;
@@ -26,6 +28,7 @@ interface AppState {
   error?: string;
   autoSolve: boolean;
   planeData: Record<string, Float32Array>;
+  roiVisible: Record<string, boolean>;
   setMontage: (m: MontageSpec) => void;
   setDisplay: (d: Partial<AppState['display']>) => void;
   setSlice: (axis: 'x' | 'y' | 'z', v: Partial<{ enabled: boolean; offset: number }>) => void;
@@ -70,6 +73,7 @@ export const useStore = create<AppState>((set) => ({
   status: 'загрузка…',
   autoSolve: true,
   planeData: {},
+  roiVisible: {},
   setMontage: (montage) => set({ montage }),
   setDisplay: (d) => set((s) => ({ display: { ...s.display, ...d } })),
   setSlice: (axis, v) => set((s) => ({ display: { ...s.display, slices: { ...s.display.slices, [axis]: { ...s.display.slices[axis], ...v } } } })),

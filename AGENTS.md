@@ -36,6 +36,29 @@ cd ..
 .venv/bin/python tools/mesh_pipeline/analytic_sphere.py solver-wasm/tests/data/analytic_reference.json
 ```
 
+
+## Веб-приложение
+
+Перед `npm install` в `web/` обязательно собрать WASM-пакет, потому что зависимость указана как `file:../solver-wasm/pkg`:
+
+```bash
+cd web
+npm run build:wasm
+npm install
+```
+
+Обычные команды в `web/`:
+
+```bash
+npm run dev         # dev-server Vite
+npm run typecheck   # tsc --noEmit
+npm run lint        # eslint
+npm test            # vitest
+npm run build       # typecheck + production build
+```
+
+Если порт 5173 занят, Vite автоматически выбирает следующий свободный порт и печатает его в логе; в этой рабочей среде dev-server обычно оказывался на `http://127.0.0.1:5174/`.
+
 ## Инварианты физики, которые нельзя нарушать
 
 1. Входные узлы сетки хранятся в миллиметрах. Перевод в метры выполняется один раз внутри солвера при сборке и постобработке. Внутренние единицы: `phi` — В, `E` — В/м, `J` — А/м², ток — А, `z` — Ом·м².

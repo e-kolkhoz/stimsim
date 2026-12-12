@@ -205,6 +205,83 @@ function SlicePlane({ axis }: { axis: 'x' | 'y' | 'z' }) {
   );
 }
 
+
+function sampleScalars(samples: Float32Array, stride: 4 | 5, montage: ReturnType<typeof useStore.getState>['montage'], display: ReturnType<typeof useStore.getState>['display']) {
+  const m = signalMetrics(montage);
+  const out = new Float32Array(samples.length / stride);
+  const jconv = display.quantity === 'J' && display.jUnit === 'mA_cm2' ? 0.1 : 1;
+  for (let i = 0; i < out.length; i++) {
+    const e = samples[i * stride + 2];
+    const j = samples[i * stride + 3];
+    const en = stride === 5 ? samples[i * stride + 4] : Math.abs(e);
+    let v: number;
+    if (display.component === 'dc_signed') {
+      if (display.quantity === 'E') v = en;
+      else {
+        const tissue = Math.round(samples[i * stride]);
+        const sigma = useStore.getState().model?.manifest.tissues.find((t) => t.id === tissue)?.sigma ?? 1;
+        v = en * sigma;
+      }
+    } else v = display.quantity === 'E' ? e : j;
+    const scale = display.component === 'ac' ? m.scaleAc[display.acMetric] : display.component === 'dc_signed' ? m.scaleDc : Math.abs(m.scaleDc);
+    out[i] = v * scale * jconv;
+  }
+  return out;
+}
+
+function SampledSurface({ verts, tris, samples, stride, opacity, fallbackColor, onProbe }: {
+  verts: Float32Array; tris: Uint32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; onProbe: boolean;
+}) {
+  const clipping = useClippingPlanes();
+  const geometry = useMemo(() => surfaceGeometry(verts.slice(), tris.slice()), [verts, tris]);
+  useEffect(() => () => geometry.dispose(), [geometry]);
+  const montage = useStore((s) => s.montage);
+  const display = useStore((s) => s.display);
+  useEffect(() => {
+    if (!samples) return;
+    const scalar = sampleScalars(samples, stride, montage, display);
+    const scale = displayScale(scalar, display);
+    const cmap = colorMapFor(display.component);
+    const arr = new Float32Array(scalar.length * 3);
+    for (let i = 0; i < scalar.length; i++) {
+      const x = display.component === 'dc_signed' && stride === 5 ? normalizedSigned(scalar[i], scale) : normalizedPositive(Math.abs(scalar[i]), scale);
+      const c = lutColor(cmap, x);
+      arr[i * 3] = c[0]; arr[i * 3 + 1] = c[1]; arr[i * 3 + 2] = c[2];
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    geometry.attributes.color.needsUpdate = true;
+  }, [geometry, samples, stride, montage, display]);
+  const click = (e: ThreeEvent<MouseEvent>) => {
+    if (!onProbe) return;
+    e.stopPropagation();
+    probeAt(e.point.x, e.point.y, e.point.z);
+  };
+  return (
+    <mesh geometry={geometry} onClick={click} visible={opacity > 0}>
+      <meshStandardMaterial color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} roughness={0.72} clippingPlanes={clipping} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+function CortexAndRoi() {
+  const model = useStore((s) => s.model);
+  const result = useStore((s) => s.result);
+  const display = useStore((s) => s.display);
+  const roiVisible = useStore((s) => s.roiVisible);
+  if (!model?.cortexVerts || !model.cortexTris) return null;
+  return (
+    <>
+      <SampledSurface verts={model.cortexVerts} tris={model.cortexTris} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" onProbe />
+      {Object.entries(model.roiSurfaces).map(([key, surf]) => {
+        const roi = model.manifest.rois.find((r) => r.key === key);
+        const visible = roiVisible[key] ?? false;
+        if (!visible || !surf.verts.length || !surf.tris.length) return null;
+        return <SampledSurface key={key} verts={surf.verts} tris={surf.tris} samples={result.roiSamples?.[key]} stride={4} opacity={0.88} fallbackColor={roi?.color ?? '#8fd0ff'} onProbe />;
+      })}
+    </>
+  );
+}
+
 function ProbeMarker() {
   const probe = useStore((s) => s.probe);
   if (!probe || !Number.isFinite(probe.tissueId)) return null;
@@ -241,7 +318,7 @@ export function Scene({ view }: { view: [number, number, number] | null }) {
       <directionalLight position={[120, 80, 180]} intensity={1.15} />
       <directionalLight position={[-100, -80, -80]} intensity={0.35} />
       {display.skinOpacity > 0 && <Surface indices={skinSurface} color={skinColor} opacity={display.skinOpacity} onProbe />}
-      <Surface indices={gmSurface} color="#b7b7c8" opacity={display.cortexOpacity} colored onProbe />
+      {gmSurface ? <Surface indices={gmSurface} color="#b7b7c8" opacity={display.cortexOpacity} colored onProbe /> : <CortexAndRoi />}
       <Electrode index={0} />
       <Electrode index={1} />
       <SlicePlane axis="x" />

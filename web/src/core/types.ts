@@ -9,6 +9,9 @@ export interface Tissue {
 
 export interface Landmark {
   name: string;
+  name_ru?: string;
+  system?: string;
+  group?: string;
   xyz: [number, number, number];
   normal: [number, number, number];
 }
@@ -24,7 +27,7 @@ export interface ModelManifest {
   n_tets: number;
   tissues: Tissue[];
   landmarks: Landmark[];
-  rois: unknown[];
+  rois: { id:number; key:string; name_ru:string; group:string; source:string; hemisphere:string; color:string }[];
 }
 
 export interface MeshBundle {
@@ -33,6 +36,12 @@ export interface MeshBundle {
   tets: Uint32Array;
   tetTissue: Uint8Array;
   tissueSigma: Float32Array;
+  tetRoi?: Uint16Array;
+  cortexVerts?: Float32Array;
+  cortexTris?: Uint32Array;
+  cortexNormals?: Float32Array;
+  cortexRoi?: Uint16Array;
+  roiSurfaces: Record<string, { verts: Float32Array; tris: Uint32Array }>;
 }
 
 export type ElectrodeShape = 'circle' | 'rect';

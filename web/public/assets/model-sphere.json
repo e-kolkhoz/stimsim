@@ -1,0 +1,125 @@
+{
+  "model_version": "0.0-sphere",
+  "name": "Четырёхслойная тестовая сфера",
+  "source": "Аналитическая тестовая модель StimSim, сгенерированная gmsh",
+  "license": "Apache-2.0",
+  "mesh": "layered_sphere.bin",
+  "sha256": "a069bae8cea37c1fa2eded1053b5c1d5cc4ef488dd8987b8daf3603b0acb9e6f",
+  "n_nodes": 48153,
+  "n_tets": 261583,
+  "tissues": [
+    {
+      "id": 1,
+      "name": "brain_avg",
+      "name_ru": "мозг (усреднённый)",
+      "sigma": 0.33,
+      "color": "#b7b7c8",
+      "role": "gm"
+    },
+    {
+      "id": 2,
+      "name": "csf",
+      "name_ru": "ликвор",
+      "sigma": 1.65,
+      "color": "#4aa3df",
+      "role": "csf"
+    },
+    {
+      "id": 3,
+      "name": "skull",
+      "name_ru": "череп",
+      "sigma": 0.01,
+      "color": "#d8d0b8",
+      "role": "skull"
+    },
+    {
+      "id": 4,
+      "name": "skin",
+      "name_ru": "кожа",
+      "sigma": 0.465,
+      "color": "#c98f72",
+      "role": "skin"
+    }
+  ],
+  "landmarks": [
+    {
+      "name": "N",
+      "xyz": [
+        0,
+        0,
+        95
+      ],
+      "normal": [
+        0,
+        0,
+        1
+      ]
+    },
+    {
+      "name": "S",
+      "xyz": [
+        0,
+        0,
+        -95
+      ],
+      "normal": [
+        0,
+        0,
+        -1
+      ]
+    },
+    {
+      "name": "E45",
+      "xyz": [
+        67.175,
+        0,
+        67.175
+      ],
+      "normal": [
+        0.7071,
+        0,
+        0.7071
+      ]
+    },
+    {
+      "name": "W45",
+      "xyz": [
+        -67.175,
+        0,
+        67.175
+      ],
+      "normal": [
+        -0.7071,
+        0,
+        0.7071
+      ]
+    },
+    {
+      "name": "Fr",
+      "xyz": [
+        0,
+        95,
+        0
+      ],
+      "normal": [
+        0,
+        1,
+        0
+      ]
+    },
+    {
+      "name": "Bk",
+      "xyz": [
+        0,
+        -95,
+        0
+      ],
+      "normal": [
+        0,
+        -1,
+        0
+      ]
+    }
+  ],
+  "rois": []
+}

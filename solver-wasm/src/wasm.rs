@@ -1,5 +1,6 @@
 use crate::analysis::{
     extract_tissue_surface, node_values_in_tissue, sample_plane_in_mesh, sample_point_in_mesh,
+    sample_points_in_mesh,
     select_electrode_faces as select_faces_core, surface_normal_component as surface_en_core,
     ElectrodeSelectionSpec, SpatialGrid,
 };
@@ -160,6 +161,39 @@ impl Solver {
             .as_ref()
             .ok_or_else(|| JsError::new("solve has not been run"))?;
         Ok(sample_point_in_mesh(&self.mesh, &self.grid, solution, x, y, z)[..7].to_vec())
+    }
+
+    /// Flat triangle indices [a,b,c] of the whole outer boundary.
+    pub fn outer_surface(&self) -> Vec<u32> {
+        let mut out = Vec::with_capacity(self.boundary.len() * 3);
+        for f in &self.boundary {
+            out.extend_from_slice(&f.nodes);
+        }
+        out
+    }
+
+    /// N records [tissue_id, phi, |E|, |J|], NaN outside the mesh.
+    pub fn sample_points(&self, xyz: &[f64]) -> Result<Vec<f32>, JsError> {
+        let solution = self
+            .solution
+            .as_ref()
+            .ok_or_else(|| JsError::new("solve has not been run"))?;
+        if xyz.len() % 3 != 0 {
+            return Err(JsError::new("xyz length must be divisible by 3"));
+        }
+        Ok(sample_points_in_mesh(&self.mesh, &self.grid, solution, xyz, None))
+    }
+
+    /// N records [tissue_id, phi, |E|, |J|, E_n] for supplied unit normals.
+    pub fn sample_points_en(&self, xyz: &[f64], normals: &[f64]) -> Result<Vec<f32>, JsError> {
+        let solution = self
+            .solution
+            .as_ref()
+            .ok_or_else(|| JsError::new("solve has not been run"))?;
+        if xyz.len() % 3 != 0 || normals.len() != xyz.len() {
+            return Err(JsError::new("xyz and normals must both be flat [N,3]"));
+        }
+        Ok(sample_points_in_mesh(&self.mesh, &self.grid, solution, xyz, Some(normals)))
     }
 
     /// nu*nv records [tissue_id, phi, |E|, |J|].
