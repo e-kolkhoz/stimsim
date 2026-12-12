@@ -30,6 +30,7 @@ export async function loadModel(base = '/assets/'): Promise<MeshBundle> {
     manifest, nodes, tets, tetTissue, tissueSigma,
     tetRoi: parsed.arrays.tet_roi as Uint16Array | undefined,
     cortexVerts: parsed.arrays.cortex_verts as Float32Array | undefined,
+    cortexVertsRaw: (parsed.arrays.cortex_verts_raw as Float32Array | undefined) ?? (parsed.arrays.cortex_verts as Float32Array | undefined),
     cortexTris: parsed.arrays.cortex_tris as Uint32Array | undefined,
     cortexNormals: parsed.arrays.cortex_normals as Float32Array | undefined,
     cortexRoi: parsed.arrays.cortex_roi as Uint16Array | undefined,

@@ -78,4 +78,10 @@ npm run build       # typecheck + production build
 - `web/src/version.ts` — автогенерируемый файл (`APP_VERSION`, `GIT_SHA`, `BUILD_DATE`), вручную не редактировать.
 - Проводимости тканей — данные модели (`meta.tissues` в бинарнике и позже `model.json`), а не константы кода солвера.
 
-Релизный скелет — `release.sh`; на этапе 1 шаги веб-сборки, zip и тегирования оставлены TODO-заглушками.
+Релиз собирается `./release.sh`; для проверки без создания тега использовать `./release.sh --no-tag`. Скрипт прогоняет solver/web тесты, golden check и создаёт `build/stimsim-$VERSION.zip` плюс `build/stimsim-latest.zip`.
+
+## Golden, пресеты и анатомическая модель
+- Golden-тесты: `cd solver-wasm && cargo run --release --example golden check`; генерация: `cargo run --release --example golden generate`.
+- Пресеты лежат в `web/public/assets/presets.json` и читаются вебом и Rust.
+- Пайплайн головы: `cd tools/mesh_pipeline && ../../.venv/bin/python build_head_model.py`.
+- Кора: `cortex_verts` сглажена и нужна только для рендера; расчёты используют `cortex_verts_raw`.

@@ -1,8 +1,10 @@
 import type { ProbeInfo } from './types';
 
 export type WorkerRequest =
-  | { id: number; cmd: 'init'; nodes: Float32Array; tets: Uint32Array; tetTissue: Uint8Array; tissueSigma: Float32Array; gmTissue: number; cortexXyz?: Float32Array; cortexNormals?: Float32Array }
+  | { id: number; cmd: 'init'; nodes: Float32Array; tets: Uint32Array; tetTissue: Uint8Array; tissueSigma: Float32Array; gmTissue: number; cortexXyz?: Float32Array; cortexNormals?: Float32Array; tetRoi?: Uint16Array }
   | { id: number; cmd: 'selectElectrode'; spec: unknown }
+  | { id: number; cmd: 'selectElectrodeWeighted'; spec: unknown }
+  | { id: number; cmd: 'electrodeAreaWeighted'; pairs: Float64Array }
   | { id: number; cmd: 'electrodeArea'; faces: Uint32Array }
   | { id: number; cmd: 'solve'; electrodesJson: string }
   | { id: number; cmd: 'samplePlane'; axis: number; offset: number; nu: number; nv: number }
@@ -11,8 +13,10 @@ export type WorkerRequest =
   | { id: number; cmd: 'outerSurface' }
   | { id: number; cmd: 'samplePoints'; xyz: Float32Array }
   | { id: number; cmd: 'samplePointsEn'; xyz: Float32Array; normals: Float32Array }
+  | { id: number; cmd: 'samplePointsInTissue'; xyz: Float32Array; normals: Float32Array; tissueId: number }
   | { id: number; cmd: 'nodeValues'; tissueId: number }
   | { id: number; cmd: 'surfaceEn'; tissueId: number }
+  | { id: number; cmd: 'roiStats'; quantity: 'E'|'J' }
   | { id: number; cmd: 'version' };
 
 export type WorkerRequestDraft<T> = T extends unknown ? Omit<T, 'id'> : never;
@@ -28,6 +32,8 @@ export interface SolveResult {
   nodeValues: Float32Array;
   surfaceEn: Float32Array;
   cortexSamples?: Float32Array;
+  roiStatsE?: Float32Array;
+  roiStatsJ?: Float32Array;
 }
 
 export interface SamplePointResult extends ProbeInfo {}

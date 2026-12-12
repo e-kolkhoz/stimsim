@@ -1,0 +1,28 @@
+import { chromium } from 'playwright-core';
+const baseUrl='http://127.0.0.1:5174';
+const browser=await chromium.launch({executablePath:'/usr/bin/google-chrome',headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
+const page=await browser.newPage({viewport:{width:1500,height:950}});
+const logs=[];page.on('console',m=>{if(m.type()==='error')logs.push(m.text())});page.on('pageerror',e=>logs.push(e.message));
+await page.goto(`${baseUrl}/?model=head`,{waitUntil:'domcontentloaded'});
+await page.waitForTimeout(1000);
+await page.screenshot({path:'../build/screens/s4_4_first_run_modal.png'});
+await page.getByRole('button',{name:'Понятно'}).click({force:true});
+await page.waitForFunction(()=>window.__stimsim?.getState().status==='готово',null,{timeout:180000});
+await page.waitForTimeout(800);
+// preset Soff должен быть применён автоматически; на всякий случай применим явно.
+await page.evaluate(()=>{const s=window.__stimsim.getState();const p=s.presets.find(x=>x.id==='soff2016_tdcs');if(p){s.setMontage(structuredClone(p.montage));s.set({presetId:p.id});}});
+await page.waitForTimeout(800);
+await page.waitForFunction(()=>window.__stimsim?.getState().status==='готово',null,{timeout:180000});
+await page.evaluate(()=>{const s=window.__stimsim.getState();s.setDisplay({component:'dc_signed',skinOpacity:0.25,cortexOpacity:0.95});s.setSlice('x',{enabled:false});s.setSlice('y',{enabled:false});s.setSlice('z',{enabled:false});s.set({roiVisible:{}});});
+await page.getByRole('button',{name:'слева'}).click({force:true});
+await page.waitForTimeout(700);
+await page.screenshot({path:'../build/screens/s4_1_soff_dc_signed_left.png'});
+await page.evaluate(()=>window.__stimsim.getState().setDisplay({component:'dc_abs'}));
+await page.waitForTimeout(700);
+await page.screenshot({path:'../build/screens/s4_6_soff_dc_abs_left.png'});
+await page.getByRole('button',{name:'Методология'}).click({force:true});
+await page.waitForTimeout(700);
+await page.screenshot({path:'../build/screens/s4_5_methodology.png'});
+console.log('stats',await page.evaluate(()=>window.__stimsim.getState().result.stats));
+console.log('logs',logs.join('\n'));
+await browser.close();

@@ -36,16 +36,21 @@ export class SolverClient {
     let cortexNormals: Float32Array | undefined;
     const transfer: Transferable[] = [nodes.buffer, tets.buffer, tetTissue.buffer, sigma.buffer];
     if (model.cortexVerts && model.cortexNormals) {
-      cortexXyz = new Float32Array(model.cortexVerts.length);
+      const src = model.cortexVertsRaw ?? model.cortexVerts;
+      cortexXyz = new Float32Array(src);
       cortexNormals = model.cortexNormals.slice();
-      for (let i = 0; i < cortexXyz.length; i++) cortexXyz[i] = model.cortexVerts[i] - model.cortexNormals[i];
       transfer.push(cortexXyz.buffer, cortexNormals.buffer);
     }
-    return this.call({ cmd: 'init', nodes, tets, tetTissue, tissueSigma: sigma, gmTissue, cortexXyz, cortexNormals }, transfer);
+    const tetRoi = model.tetRoi?.slice();
+    if (tetRoi) transfer.push(tetRoi.buffer);
+    return this.call({ cmd: 'init', nodes, tets, tetTissue, tissueSigma: sigma, gmTissue, cortexXyz, cortexNormals, tetRoi }, transfer);
   }
 
   selectElectrode(spec: unknown): Promise<Uint32Array> { return this.call({ cmd: 'selectElectrode', spec }); }
+  selectElectrodeWeighted(spec: unknown): Promise<Float64Array> { return this.call({ cmd: 'selectElectrodeWeighted', spec }); }
   electrodeArea(faces: Uint32Array): Promise<number> { return this.call({ cmd: 'electrodeArea', faces }); }
+  electrodeAreaWeighted(pairs: Float64Array): Promise<number> { const a=pairs.slice(); return this.call({ cmd: 'electrodeAreaWeighted', pairs: a }, [a.buffer]); }
+  samplePointsInTissue(xyz: Float32Array, normals: Float32Array, tissueId: number): Promise<Float32Array> { const a=xyz.slice(), b=normals.slice(); return this.call({ cmd: 'samplePointsInTissue', xyz: a, normals: b, tissueId }, [a.buffer,b.buffer]); }
   solve(electrodesJson: string): Promise<SolveResult> { return this.call({ cmd: 'solve', electrodesJson }); }
   samplePlane(axis: number, offset: number, nu = 192, nv = 192): Promise<Float32Array> { return this.call({ cmd: 'samplePlane', axis, offset, nu, nv }); }
   samplePoint(x: number, y: number, z: number): Promise<any> { return this.call({ cmd: 'samplePoint', x, y, z }); }

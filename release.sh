@@ -2,6 +2,7 @@
 set -euo pipefail
 
 ROOT="$(cd "$(dirname "$0")" && pwd)"
+if [[ -f "$HOME/.cargo/env" ]]; then source "$HOME/.cargo/env"; fi
 NO_TAG=0
 for arg in "$@"; do
   case "$arg" in
@@ -20,24 +21,57 @@ if ! grep -q "^## \[$VERSION\]" "$ROOT/CHANGELOG.md"; then
   exit 1
 fi
 
-if [[ -x "$ROOT/web/scripts/gen-version.mjs" || -f "$ROOT/web/scripts/gen-version.mjs" ]]; then
-  node "$ROOT/web/scripts/gen-version.mjs"
-else
-  echo "Нет web/scripts/gen-version.mjs" >&2
+ZIPDIR="$ROOT/build"
+ZIP="$ZIPDIR/stimsim-$VERSION.zip"
+LATEST="$ZIPDIR/stimsim-latest.zip"
+if [[ -e "$ZIP" ]]; then
+  echo "Отказ: артефакт уже существует: $ZIP" >&2
   exit 1
 fi
+
+if [[ "$NO_TAG" == "0" ]]; then
+  if [[ -n "$(git -C "$ROOT" status --porcelain)" ]]; then
+    echo "Отказ: рабочее дерево не чистое; для тега нужен чистый коммит" >&2
+    exit 1
+  fi
+  if git -C "$ROOT" rev-parse -q --verify "refs/tags/v$VERSION" >/dev/null; then
+    echo "Отказ: тег v$VERSION уже существует" >&2
+    exit 1
+  fi
+fi
+
+echo "==> gen-version"
+node "$ROOT/web/scripts/gen-version.mjs"
 
 echo "==> cargo test (solver-wasm)"
 (cd "$ROOT/solver-wasm" && cargo test --release)
 
-# TODO этап 2+: собрать WASM и web-приложение.
-echo "TODO: wasm-pack build --no-opt --target web --release"
-echo "TODO: npm/vite build web"
-echo "TODO: golden-тесты ROI"
-echo "TODO: создать build/stimsim-$VERSION.zip и build/stimsim-latest.zip"
+echo "==> WASM build"
+(cd "$ROOT/web" && npm run build:wasm)
+
+echo "==> npm dependencies"
+(cd "$ROOT/web" && npm ci || npm install)
+
+echo "==> web typecheck/test/build"
+(cd "$ROOT/web" && npm run typecheck && npm test -- --run && npm run build)
+
+echo "==> golden check"
+(cd "$ROOT/solver-wasm" && cargo run --release --example golden -- check)
+
+echo "==> zip"
+mkdir -p "$ZIPDIR"
+(cd "$ROOT/web/dist" && zip -qr "$ZIP" .)
+cp -f "$ZIP" "$LATEST"
+echo "создано: $ZIP ($(du -h "$ZIP" | cut -f1))"
+echo "обновлено: $LATEST"
 
 if [[ "$NO_TAG" == "1" ]]; then
-  echo "--no-tag: коммит, аннотированный тег и push пропущены"
+  echo "--no-tag: аннотированный тег и push пропущены"
 else
-  echo "TODO: проверить чистое дерево, создать commit и аннотированный тег v$VERSION, push tag"
+  git -C "$ROOT" tag -a "v$VERSION" -m "StimSim v$VERSION"
+  if git -C "$ROOT" remote get-url origin >/dev/null 2>&1; then
+    git -C "$ROOT" push origin "v$VERSION"
+  else
+    echo "Предупреждение: remote origin отсутствует; push тега пропущен" >&2
+  fi
 fi

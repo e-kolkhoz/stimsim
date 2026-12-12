@@ -36,11 +36,13 @@ fn neumann_caps(mesh: &Mesh, boundary: &[BoundaryFace], alpha_deg: f64) -> Vec<E
     vec![
         Electrode {
             faces: cap_faces(mesh, boundary, true, alpha_deg),
+            weights: None,
             current_a: 1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },
         Electrode {
             faces: cap_faces(mesh, boundary, false, alpha_deg),
+            weights: None,
             current_a: -1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },
@@ -51,11 +53,13 @@ fn cem_caps(mesh: &Mesh, boundary: &[BoundaryFace], alpha_deg: f64, z: f64) -> V
     vec![
         Electrode {
             faces: cap_faces(mesh, boundary, true, alpha_deg),
+            weights: None,
             current_a: 1e-3,
             bc: ElectrodeBc::Cem { z_ohm_m2: z },
         },
         Electrode {
             faces: cap_faces(mesh, boundary, false, alpha_deg),
+            weights: None,
             current_a: -1e-3,
             bc: ElectrodeBc::Cem { z_ohm_m2: z },
         },

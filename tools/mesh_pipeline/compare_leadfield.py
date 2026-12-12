@@ -22,11 +22,13 @@ def main():
     valid = np.isfinite(ours_e)
     with h5py.File(ROOT / "data/raw/nyhead/sa_nyhead.mat", "r") as f:
         vf = f["sa/cortex75K/V_fem"][:]
+        normals = f["sa/cortex75K/normals"][:]
         names = ["".join(chr(int(c)) for c in f[x][:, 0]) for x in f["sa/clab_electrodes"][:].flat]
     i_f3 = names.index("F3")
     i_cz = names.index("Cz")
     lf = vf[:, :, i_f3] - vf[:, :, i_cz]
     lf_mag = np.linalg.norm(lf, axis=0)
+    lf_en = np.sum(lf * normals, axis=0)
     mask = valid & np.isfinite(lf_mag) & (lf_mag > 0) & (ours_e > 0)
     k = float(np.median(ours_e[mask] / lf_mag[mask]))
     scaled = lf_mag * k
@@ -41,6 +43,7 @@ def main():
         "n_valid": int(np.count_nonzero(mask)),
         "scale_k_v_per_m_per_leadfield_unit": k,
         "pearson_abs_e": corr(ours_e, scaled),
+        "pearson_e_normal_signed": corr(samples[:, 4], -sign * lf_en * k) if "sign" in locals() else float("nan"),
         "ours_abs_e": {"median": float(np.median(ours_e[mask])), "p99": float(np.quantile(ours_e[mask], 0.99)), "max": float(np.max(ours_e[mask]))},
         "leadfield_abs_scaled": {"median": float(np.median(scaled[mask])), "p99": float(np.quantile(scaled[mask], 0.99)), "max": float(np.max(scaled[mask]))},
         "pearson_components": comp_corr,

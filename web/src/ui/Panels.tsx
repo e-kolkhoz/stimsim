@@ -70,7 +70,11 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
           <option value="gel">гидрогель</option>
         </select>
       </label>
-      <div className="small">площадь: {area ? `${(area * 1e6).toFixed(1)} мм²` : '—'} · I/S: {density ? `${density.toFixed(3)} мА/см²` : '—'}</div>
+      <div className="small" title="Справочные ориентиры из литературы, не норма безопасности">
+        площадь: {area ? `${(area * 1e6).toFixed(1)} мм²` : '—'} ·{' '}
+        {montage.mode === 'tdcs' ? 'I/S' : 'I_rms/S'}: <span className={density && density > 0.3 ? 'dens-red' : density && density > 0.1 ? 'dens-amber' : ''}>{density ? `${density.toFixed(3)} мА/см²` : '—'}</span>
+        {montage.mode === 'hf_trns' && area && <><br/>I_peak/S: {(sig.acPeak / (area * 1e4)).toFixed(3)} мА/см²</>}
+      </div>
     </section>
   );
 }
@@ -78,14 +82,33 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
 export function LeftPanel() {
   const montage = useStore((s) => s.montage);
   const setMontage = useStore((s) => s.setMontage);
+  const presets = useStore((s) => s.presets);
+  const presetId = useStore((s) => s.presetId);
+  const setStore = useStore((s) => s.set);
   const auto = useStore((s) => s.autoSolve);
   const set = useStore((s) => s.set);
   const k = montage.crest_factor;
   const sig = signalMetrics(montage);
   const peak = sig.acPeak;
+  const activePreset = presets.find((p) => p.id === presetId);
+  const presetModified = !!activePreset && JSON.stringify(activePreset.montage) !== JSON.stringify(montage);
   return (
     <aside className="panel left">
       <h2>Монтаж</h2>
+      <section className="card">
+        <label>Пресет
+          <select value={presetId ?? ''} onChange={(x) => {
+            const p = presets.find((q) => q.id === x.target.value);
+            if (p) { setMontage(structuredClone(p.montage)); setStore({ presetId: p.id }); }
+          }}>
+            <option value=''>—</option>
+            {presets.map((p) => <option key={p.id} value={p.id}>{p.name_ru}{p.id === presetId && presetModified ? ' (изменено)' : ''}</option>)}
+          </select>
+        </label>
+        <button onClick={() => { const p = presets.find((q) => q.id === presetId) ?? presets[0]; if (p) setMontage(structuredClone(p.montage)); }}>Сброс к пресету</button>
+        {presetModified && <div className="small">Параметры монтажа изменены вручную.</div>}
+        {presetId && presets.find((p) => p.id === presetId)?.note_ru && <div className="small">{presets.find((p) => p.id === presetId)?.note_ru}</div>}
+      </section>
       <ElectrodeEditor index={0} />
       <ElectrodeEditor index={1} />
       <section className="card">
@@ -116,7 +139,29 @@ export function LeftPanel() {
         <label className="check"><input type="checkbox" checked={auto} onChange={(x) => set({ autoSolve: x.target.checked })} /> авто-пересчёт</label>
         <button className="primary" onClick={runSolve}>Рассчитать</button>
       </section>
-      <section className="card small">О модели — появится на этапе 4.</section>
+      <section className="card">
+        <h3>Воспроизводимость</h3>
+        <button onClick={() => navigator.clipboard.writeText(location.href)}>Скопировать ссылку</button>{' '}
+        <button onClick={() => {
+          const st = useStore.getState();
+          const sig = signalMetrics(st.montage);
+          const payload = {
+            stamp: { app: 'stimsim', model: st.model?.manifest.model_version, solver: st.solverVersion, date: new Date().toISOString() },
+            montage: st.montage,
+            signal: { dc: sig.dc, ac_rms: sig.acRms, ac_peak: sig.acPeak, ac_p2p: sig.acP2p },
+            electrodes: st.montage.electrodes.map((e, i) => {
+              const a = st.result.stats?.areas[i];
+              const cur = st.montage.mode === 'hf_trns' ? sig.acRms : Math.abs(sig.dc);
+              return { landmark: e.landmark, area_mm2: a ? a * 1e6 : null, i_over_s: a ? cur / (a * 1e4) : null };
+            }),
+            roi_table_basis: { roiStatsE: st.result.roiStatsE ? Array.from(st.result.roiStatsE) : null, roiStatsJ: st.result.roiStatsJ ? Array.from(st.result.roiStatsJ) : null },
+            display: st.display,
+          };
+          const blob = new Blob([JSON.stringify(payload, null, 2)], { type: 'application/json' });
+          const a = document.createElement('a'); a.href = URL.createObjectURL(blob); a.download = 'stimsim-result.json'; a.click(); URL.revokeObjectURL(a.href);
+        }}>Сохранить результат (JSON)</button>
+      </section>
+
     </aside>
   );
 }
@@ -168,6 +213,7 @@ export function RightPanel() {
         </label>
         {display.scaleMode === 'manual' && <label>макс. <input type="number" step="0.01" value={display.scaleMax} onChange={(x) => setDisplay({ scaleMax: +x.target.value })} /></label>}
         <label>кора α <input type="range" min="0.1" max="1" step="0.05" value={display.cortexOpacity} onChange={(x) => setDisplay({ cortexOpacity: +x.target.value })} /></label>
+        <label className="check"><input type="checkbox" checked={display.smoothCortex} onChange={(x) => setDisplay({ smoothCortex: x.target.checked })} /> сглаживание коры</label>
         <label>кожа α <input type="range" min="0" max="1" step="0.05" value={display.skinOpacity} onChange={(x) => setDisplay({ skinOpacity: +x.target.value })} /></label>
       </section>
       <section className="card">
@@ -185,7 +231,7 @@ export function RightPanel() {
       {model && model.manifest.rois.length > 0 && (
         <section className="card">
           <h3>Подкорка</h3>
-          {model.manifest.rois.filter((r) => r.group !== 'кора' && r.group !== 'cortex').map((r) => (
+          {model.manifest.rois.filter((r) => r.group === 'subcortical').map((r) => (
             <label key={r.key} className="check">
               <input type="checkbox" checked={roiVisible[r.key] ?? false} onChange={(x) => set({ roiVisible: { ...roiVisible, [r.key]: x.target.checked } })} />
               <span style={{ color: r.color }}>●</span> {r.name_ru}

@@ -30,6 +30,14 @@ export interface ModelManifest {
   rois: { id:number; key:string; name_ru:string; group:string; source:string; hemisphere:string; color:string }[];
 }
 
+
+export interface MontagePreset {
+  id: string;
+  name_ru: string;
+  note_ru?: string;
+  montage: MontageSpec;
+}
+
 export interface MeshBundle {
   manifest: ModelManifest;
   nodes: Float32Array;
@@ -38,6 +46,7 @@ export interface MeshBundle {
   tissueSigma: Float32Array;
   tetRoi?: Uint16Array;
   cortexVerts?: Float32Array;
+  cortexVertsRaw?: Float32Array;
   cortexTris?: Uint32Array;
   cortexNormals?: Float32Array;
   cortexRoi?: Uint16Array;
@@ -74,6 +83,7 @@ export interface DisplayState {
   scaleMax: number;
   cortexOpacity: number;
   skinOpacity: number;
+  smoothCortex: boolean;
   slices: Record<'x' | 'y' | 'z', { enabled: boolean; offset: number }>;
 }
 

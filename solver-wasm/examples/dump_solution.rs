@@ -49,11 +49,13 @@ fn main() {
     let electrodes = vec![
         Electrode {
             faces: anode,
+            weights: None,
             current_a: 1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },
         Electrode {
             faces: cathode,
+            weights: None,
             current_a: -1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },

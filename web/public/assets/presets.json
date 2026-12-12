@@ -1,0 +1,44 @@
+[
+  {
+    "id": "soff2016_tdcs",
+    "name_ru": "Soff 2016: F3 Ø20 → Cz 25×50, tDCS 1 мА",
+    "note_ru": "Ориентация прямоугольника в статье не указана; принят rot 0°.",
+    "montage": {
+      "electrodes": [
+        {"landmark":"F3","shape":"circle","d_mm":20,"rot_deg":0,"contact":"sponge"},
+        {"landmark":"Cz","shape":"rect","w_mm":25,"h_mm":50,"rot_deg":0,"contact":"sponge"}
+      ],
+      "mode":"tdcs","current_mA":1,"current_unit":"peak","crest_factor":4.115,"polarity_swapped":false
+    }
+  },
+  {
+    "id": "device_f3_cz_tdcs",
+    "name_ru": "F3 Ø32 → Cz 50×50, tDCS 1 мА (электроды DIY tRNS)",
+    "montage": {"electrodes":[{"landmark":"F3","shape":"circle","d_mm":32,"rot_deg":0,"contact":"sponge"},{"landmark":"Cz","shape":"rect","w_mm":50,"h_mm":50,"rot_deg":0,"contact":"sponge"}],"mode":"tdcs","current_mA":1,"current_unit":"peak","crest_factor":4.115,"polarity_swapped":false}
+  },
+  {
+    "id": "device_f3_cz_trns",
+    "name_ru": "F3 Ø32 → Cz 50×50, hf-tRNS 1 мА peak (электроды DIY tRNS)",
+    "montage": {"electrodes":[{"landmark":"F3","shape":"circle","d_mm":32,"rot_deg":0,"contact":"gel"},{"landmark":"Cz","shape":"rect","w_mm":50,"h_mm":50,"rot_deg":0,"contact":"gel"}],"mode":"hf_trns","current_mA":1,"current_unit":"peak","crest_factor":4.115,"polarity_swapped":false}
+  },
+  {
+    "id": "f3_shoulder_tdcs",
+    "name_ru": "F3 Ø32 → правое плечо 50×50, tDCS 1 мА",
+    "montage": {"electrodes":[{"landmark":"F3","shape":"circle","d_mm":32,"rot_deg":0,"contact":"sponge"},{"landmark":"shoulder_R","shape":"rect","w_mm":50,"h_mm":50,"rot_deg":0,"contact":"sponge"}],"mode":"tdcs","current_mA":1,"current_unit":"peak","crest_factor":4.115,"polarity_swapped":false}
+  },
+  {
+    "id": "f3_shoulder_trns",
+    "name_ru": "F3 Ø32 → правое плечо 50×50, hf-tRNS 1 мА peak",
+    "montage": {"electrodes":[{"landmark":"F3","shape":"circle","d_mm":32,"rot_deg":0,"contact":"gel"},{"landmark":"shoulder_R","shape":"rect","w_mm":50,"h_mm":50,"rot_deg":0,"contact":"gel"}],"mode":"hf_trns","current_mA":1,"current_unit":"peak","crest_factor":4.115,"polarity_swapped":false}
+  },
+  {
+    "id": "f3_fp2_tdcs",
+    "name_ru": "F3 Ø32 → Fp2 Ø32, tDCS 1 мА",
+    "montage": {"electrodes":[{"landmark":"F3","shape":"circle","d_mm":32,"rot_deg":0,"contact":"sponge"},{"landmark":"Fp2","shape":"circle","d_mm":32,"rot_deg":0,"contact":"sponge"}],"mode":"tdcs","current_mA":1,"current_unit":"peak","crest_factor":4.115,"polarity_swapped":false}
+  },
+  {
+    "id": "f3_fp2_trns",
+    "name_ru": "F3 Ø32 → Fp2 Ø32, hf-tRNS 1 мА peak",
+    "montage": {"electrodes":[{"landmark":"F3","shape":"circle","d_mm":32,"rot_deg":0,"contact":"gel"},{"landmark":"Fp2","shape":"circle","d_mm":32,"rot_deg":0,"contact":"gel"}],"mode":"hf_trns","current_mA":1,"current_unit":"peak","crest_factor":4.115,"polarity_swapped":false}
+  }
+]

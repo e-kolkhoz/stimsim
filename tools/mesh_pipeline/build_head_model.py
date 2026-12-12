@@ -40,32 +40,32 @@ TISSUES = [
 ]
 
 ROI_TABLE = [
-    (1, "dlpfc_L", "ДЛПФК левая", "cortex", "Harvard-Oxford cortical", "L", "#3ba7ff"),
-    (2, "dlpfc_R", "ДЛПФК правая", "cortex", "Harvard-Oxford cortical", "R", "#3ba7ff"),
-    (3, "precentral_L", "Предцентральная извилина левая", "cortex", "Harvard-Oxford cortical", "L", "#58d68d"),
-    (4, "precentral_R", "Предцентральная извилина правая", "cortex", "Harvard-Oxford cortical", "R", "#58d68d"),
-    (5, "sfg_L", "Верхняя лобная извилина левая", "cortex", "Harvard-Oxford cortical", "L", "#8e6ee8"),
-    (6, "sfg_R", "Верхняя лобная извилина правая", "cortex", "Harvard-Oxford cortical", "R", "#8e6ee8"),
-    (7, "ofc_L", "Орбитофронтальная кора левая", "cortex", "Harvard-Oxford cortical", "L", "#e887c5"),
-    (8, "ofc_R", "Орбитофронтальная кора правая", "cortex", "Harvard-Oxford cortical", "R", "#e887c5"),
-    (9, "frontal_pole_L", "Лобный полюс левый", "cortex", "Harvard-Oxford cortical", "L", "#f0b35e"),
-    (10, "frontal_pole_R", "Лобный полюс правый", "cortex", "Harvard-Oxford cortical", "R", "#f0b35e"),
-    (11, "amygdala_L", "Миндалевидное тело левое", "subcortex", "Harvard-Oxford subcortical", "L", "#ff5533"),
-    (12, "amygdala_R", "Миндалевидное тело правое", "subcortex", "Harvard-Oxford subcortical", "R", "#ff5533"),
-    (13, "hippocampus_L", "Гиппокамп левый", "subcortex", "Harvard-Oxford subcortical", "L", "#e8c33a"),
-    (14, "hippocampus_R", "Гиппокамп правый", "subcortex", "Harvard-Oxford subcortical", "R", "#e8c33a"),
-    (15, "thalamus_L", "Таламус левый", "subcortex", "Harvard-Oxford subcortical", "L", "#42d4f4"),
-    (16, "thalamus_R", "Таламус правый", "subcortex", "Harvard-Oxford subcortical", "R", "#42d4f4"),
-    (17, "caudate_L", "Хвостатое ядро левое", "subcortex", "Harvard-Oxford subcortical", "L", "#b278e8"),
-    (18, "caudate_R", "Хвостатое ядро правое", "subcortex", "Harvard-Oxford subcortical", "R", "#b278e8"),
-    (19, "putamen_L", "Скорлупа левая", "subcortex", "Harvard-Oxford subcortical", "L", "#7ee86e"),
-    (20, "putamen_R", "Скорлупа правая", "subcortex", "Harvard-Oxford subcortical", "R", "#7ee86e"),
-    (21, "pallidum_L", "Бледный шар левый", "subcortex", "Harvard-Oxford subcortical", "L", "#e87e7e"),
-    (22, "pallidum_R", "Бледный шар правый", "subcortex", "Harvard-Oxford subcortical", "R", "#e87e7e"),
-    (23, "accumbens_L", "Прилежащее ядро левое", "subcortex", "Harvard-Oxford subcortical", "L", "#f49ac1"),
-    (24, "accumbens_R", "Прилежащее ядро правое", "subcortex", "Harvard-Oxford subcortical", "R", "#f49ac1"),
-    (25, "brainstem", "Ствол мозга", "subcortex", "Harvard-Oxford subcortical", "", "#ffffff"),
-    (26, "cerebellum", "Мозжечок", "subcortex", "AAL3", "", "#ff9f1c"),
+    (1, "dlpfc_L", "ДЛПФК левая", "cortical", "Harvard-Oxford cortical", "L", "#3ba7ff"),
+    (2, "dlpfc_R", "ДЛПФК правая", "cortical", "Harvard-Oxford cortical", "R", "#3ba7ff"),
+    (3, "precentral_L", "Предцентральная извилина левая", "cortical", "Harvard-Oxford cortical", "L", "#58d68d"),
+    (4, "precentral_R", "Предцентральная извилина правая", "cortical", "Harvard-Oxford cortical", "R", "#58d68d"),
+    (5, "sfg_L", "Верхняя лобная извилина левая", "cortical", "Harvard-Oxford cortical", "L", "#8e6ee8"),
+    (6, "sfg_R", "Верхняя лобная извилина правая", "cortical", "Harvard-Oxford cortical", "R", "#8e6ee8"),
+    (7, "ofc_L", "Орбитофронтальная кора левая", "cortical", "Harvard-Oxford cortical", "L", "#e887c5"),
+    (8, "ofc_R", "Орбитофронтальная кора правая", "cortical", "Harvard-Oxford cortical", "R", "#e887c5"),
+    (9, "frontal_pole_L", "Лобный полюс левый", "cortical", "Harvard-Oxford cortical", "L", "#f0b35e"),
+    (10, "frontal_pole_R", "Лобный полюс правый", "cortical", "Harvard-Oxford cortical", "R", "#f0b35e"),
+    (11, "amygdala_L", "Миндалевидное тело левое", "subcortical", "Harvard-Oxford subcortical", "L", "#ff5533"),
+    (12, "amygdala_R", "Миндалевидное тело правое", "subcortical", "Harvard-Oxford subcortical", "R", "#ff5533"),
+    (13, "hippocampus_L", "Гиппокамп левый", "subcortical", "Harvard-Oxford subcortical", "L", "#e8c33a"),
+    (14, "hippocampus_R", "Гиппокамп правый", "subcortical", "Harvard-Oxford subcortical", "R", "#e8c33a"),
+    (15, "thalamus_L", "Таламус левый", "subcortical", "Harvard-Oxford subcortical", "L", "#42d4f4"),
+    (16, "thalamus_R", "Таламус правый", "subcortical", "Harvard-Oxford subcortical", "R", "#42d4f4"),
+    (17, "caudate_L", "Хвостатое ядро левое", "subcortical", "Harvard-Oxford subcortical", "L", "#b278e8"),
+    (18, "caudate_R", "Хвостатое ядро правое", "subcortical", "Harvard-Oxford subcortical", "R", "#b278e8"),
+    (19, "putamen_L", "Скорлупа левая", "subcortical", "Harvard-Oxford subcortical", "L", "#7ee86e"),
+    (20, "putamen_R", "Скорлупа правая", "subcortical", "Harvard-Oxford subcortical", "R", "#7ee86e"),
+    (21, "pallidum_L", "Бледный шар левый", "subcortical", "Harvard-Oxford subcortical", "L", "#e87e7e"),
+    (22, "pallidum_R", "Бледный шар правый", "subcortical", "Harvard-Oxford subcortical", "R", "#e87e7e"),
+    (23, "accumbens_L", "Прилежащее ядро левое", "subcortical", "Harvard-Oxford subcortical", "L", "#f49ac1"),
+    (24, "accumbens_R", "Прилежащее ядро правое", "subcortical", "Harvard-Oxford subcortical", "R", "#f49ac1"),
+    (25, "brainstem", "Ствол мозга", "subcortical", "Harvard-Oxford subcortical", "", "#ffffff"),
+    (26, "cerebellum", "Мозжечок", "subcortical", "AAL3", "", "#ff9f1c"),
 ]
 ROI_BY_KEY = {x[1]: x[0] for x in ROI_TABLE}
 ROI_META = {x[0]: {"key": x[1], "name_ru": x[2], "group": x[3], "source": x[4], "hemisphere": x[5], "color": x[6]} for x in ROI_TABLE}
@@ -242,7 +242,7 @@ def stage_mesh(labels, affine, res, preset, force=False):
     # skin/wm/torso намеренно грубее минимального анатомического разрешения:
     # bone/csf/gm по ТЗ не укрупняем, а без укрупнения крупных однородных областей
     # бандл превышает 25 МБ.
-    sizes = {1: 7.0 * scale, 2: 2.5 * scale, 3: 2.0 * scale, 4: 2.5 * scale, 5: 5.0 * scale, 7: 16.0 * scale}
+    sizes = {1: 7.0 * scale, 2: 2.5 * scale, 3: 2.0 * scale, 4: 3.0 * scale, 5: 5.0 * scale, 7: 16.0 * scale}
     if res != 1.0:
         sizes = {k: v * res for k, v in sizes.items()}
     log(f"mesh: pygalmesh preset={preset}, sizes={sizes}, mem до={mem_gb():.1f} ГБ")
@@ -253,6 +253,7 @@ def stage_mesh(labels, affine, res, preset, force=False):
             labels.astype(np.uint8),
             (float(res), float(res), float(res)),
             max_cell_circumradius=sizes,
+            max_radius_surface_delaunay_ball=3.0 * res,
             max_facet_distance=0.8 * res,
             odt=False,
             lloyd=False,
@@ -336,9 +337,31 @@ def stage_mesh(labels, affine, res, preset, force=False):
     jj = owner[order[1:][same]]
     if len(ii):
         graph = sp.coo_matrix((np.ones(len(ii), dtype=np.uint8), (ii, jj)), shape=(len(tets), len(tets))).tocsr()
-        ncomp = int(csg.connected_components(graph, directed=False)[0])
+        ncomp, comp_labels = csg.connected_components(graph, directed=False)
+        ncomp = int(ncomp)
     else:
         ncomp = len(tets)
+    if ncomp > 1:
+        sizes = np.bincount(comp_labels)
+        main_comp = int(np.argmax(sizes))
+        keep_comp = comp_labels == main_comp
+        ndrop = int(np.count_nonzero(~keep_comp))
+        log(f"mesh: удаляю {ndrop} тетов мелких несвязных компонент (компонент было {ncomp})")
+        tets = tets[keep_comp]
+        refs = refs[keep_comp]
+        used = np.unique(tets.reshape(-1))
+        remap = np.zeros(used.max() + 1, dtype=np.uint32)
+        remap[used] = np.arange(len(used), dtype=np.uint32)
+        points = points[used]
+        tets = remap[tets]
+        n0 = len(points)
+        v = points[tets]
+        vol = np.einsum("ij,ij->i", np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), v[:, 3] - v[:, 0]) / 6.0
+        ncomp = 1
+        info_note = {"pruned_isolated_tets": ndrop}
+    else:
+        info_note = {}
+
     volumes = {}
     for t in TISSUES:
         tid = t["id"]
@@ -372,6 +395,7 @@ def stage_mesh(labels, affine, res, preset, force=False):
         "median_dihedral_deg": float(np.percentile(degs, 50)),
         "dihedral_hist": {"bins": edges_h.tolist(), "counts": hist.astype(int).tolist()},
         "log": str(mesh_log),
+        **info_note,
     }
     np.savez(path, points=points.astype(np.float32), tets=tets.astype(np.uint32), tet_tissue=refs.astype(np.uint8), info_json=json.dumps(info))
     log(f"mesh: nodes={len(points)}, tets={len(tets)}, comp={ncomp}, time={elapsed/60:.1f} мин, mem={mem_gb():.1f} ГБ")
@@ -506,9 +530,13 @@ def stage_surfaces(labels, affine, roi_vol, res, force=False):
     log("surfaces: кора NYHead и поверхности ROI")
     arrays = {}
     with h5py.File(RAW / "sa_nyhead.mat", "r") as f:
-        vc = np.asarray(f["sa/cortex75K/vc_smooth"], dtype=np.float32).T
+        vc_smooth = np.asarray(f["sa/cortex75K/vc_smooth"], dtype=np.float32).T
+        vc_raw = np.asarray(f["sa/cortex75K/vc"], dtype=np.float32).T
+        vc = vc_smooth
         tri = (np.asarray(f["sa/cortex75K/tri"]).T.astype(np.int64) - 1).astype(np.uint32)
         normals = np.asarray(f["sa/cortex75K/normals"], dtype=np.float32).T
+        in_ho = np.asarray(f["sa/cortex75K/in_HO"]).ravel().astype(np.uint16)
+        ho_names = [f[x][()].tobytes().decode("utf-16le").strip("\x00") for x in f["sa/HO_labels"][0]]
     # Проверка направления: +2 мм должна чаще быть CSF/bone/skin, чем GM/WM.
     rng = np.random.default_rng(1)
     sel = rng.choice(len(vc), size=min(5000, len(vc)), replace=False)
@@ -526,11 +554,31 @@ def stage_surfaces(labels, affine, roi_vol, res, force=False):
     else:
         log(f"surfaces: нормали коры оставлены как в NYHead (+out {out_good}/{len(sel)}, +brain {plus_brain}/{len(sel)})")
     arrays["cortex_verts"] = vc.astype(np.float32)
+    arrays["cortex_verts_raw"] = vc_raw.astype(np.float32)
     arrays["cortex_tris"] = tri.astype(np.uint32)
     arrays["cortex_normals"] = normals.astype(np.float32)
-    croi = sample_nn(roi_vol, vc, affine).astype(np.uint16)
-    croi[~np.isin(croi, list(CORTICAL_IDS))] = 0
+    # Корковые ROI берём из собственной разметки cortex75K/in_HO, а не из объёмной
+    # растеризации: она смещена к бороздам и даёт мало вершин.
+    ho_index = {name: i + 1 for i, name in enumerate(ho_names)}
+    def hid(pat):
+        return ho_index[[n for n in ho_names if pat in n][0]]
+    cmap = {
+        1: [hid("Left Middle Frontal Gyrus")],
+        2: [hid("Right Middle Frontal Gyrus")],
+        3: [hid("Left Precentral Gyrus")],
+        4: [hid("Right Precentral Gyrus")],
+        5: [hid("Left Superior Frontal Gyrus")],
+        6: [hid("Right Superior Frontal Gyrus")],
+        7: [hid("Left Frontal Orbital Cortex"), hid("Left Frontal Medial Cortex")],
+        8: [hid("Right Frontal Orbital Cortex"), hid("Right Frontal Medial Cortex")],
+        9: [hid("Left Frontal Pole")],
+        10: [hid("Right Frontal Pole")],
+    }
+    croi = np.zeros(len(in_ho), dtype=np.uint16)
+    for rid, ids in cmap.items():
+        croi[np.isin(in_ho, ids)] = rid
     arrays["cortex_roi"] = croi
+    log(f"cortex_roi: in_HO dlpfc_L={int((croi == 1).sum())} вершин, всего размечено {int((croi > 0).sum())}")
     from skimage.measure import marching_cubes
     for roi_id in sorted(SUBCORTICAL_IDS):
         meta = ROI_META[roi_id]

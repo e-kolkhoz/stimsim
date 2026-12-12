@@ -1,6 +1,6 @@
 import { create } from 'zustand';
 import { defaultMontage } from '../core/montage';
-import type { DisplayState, MeshBundle, MontageSpec, ProbeInfo, SolveStats } from '../core/types';
+import type { DisplayState, MeshBundle, MontagePreset, MontageSpec, ProbeInfo, SolveStats } from '../core/types';
 import { SolverClient } from '../solver/solverClient';
 
 export interface ResultState {
@@ -8,6 +8,8 @@ export interface ResultState {
   surfaceEn?: Float32Array;
   cortexSamples?: Float32Array;
   roiSamples?: Record<string, Float32Array>;
+  roiStatsE?: Float32Array;
+  roiStatsJ?: Float32Array;
   stats?: SolveStats;
   electrodeFaces: [Uint32Array?, Uint32Array?];
   solvedKey?: string;
@@ -15,6 +17,8 @@ export interface ResultState {
 
 interface AppState {
   model?: MeshBundle;
+  presets: MontagePreset[];
+  presetId?: string;
   client?: SolverClient;
   solverVersion: string;
   skinSurface?: Uint32Array;
@@ -29,6 +33,8 @@ interface AppState {
   autoSolve: boolean;
   planeData: Record<string, Float32Array>;
   roiVisible: Record<string, boolean>;
+  roiTableOpen: boolean;
+  targetRoi: string;
   setMontage: (m: MontageSpec) => void;
   setDisplay: (d: Partial<AppState['display']>) => void;
   setSlice: (axis: 'x' | 'y' | 'z', v: Partial<{ enabled: boolean; offset: number }>) => void;
@@ -53,6 +59,8 @@ export const useStore = create<AppState>((set) => ({
   solverVersion: '0.1.0',
   bbox: { min: [-95, -95, -95], max: [95, 95, 95] },
   montage: defaultMontage,
+  presets: [],
+  presetId: undefined,
   display: {
     quantity: 'J',
     component: 'dc_signed',
@@ -61,6 +69,7 @@ export const useStore = create<AppState>((set) => ({
     scaleMax: 1,
     cortexOpacity: 1,
     skinOpacity: 0.12,
+    smoothCortex: true,
     slices: {
       x: { enabled: false, offset: 0 },
       y: { enabled: false, offset: 0 },
@@ -74,6 +83,8 @@ export const useStore = create<AppState>((set) => ({
   autoSolve: true,
   planeData: {},
   roiVisible: {},
+  roiTableOpen: true,
+  targetRoi: 'dlpfc_L',
   setMontage: (montage) => set({ montage }),
   setDisplay: (d) => set((s) => ({ display: { ...s.display, ...d } })),
   setSlice: (axis, v) => set((s) => ({ display: { ...s.display, slices: { ...s.display.slices, [axis]: { ...s.display.slices[axis], ...v } } } })),

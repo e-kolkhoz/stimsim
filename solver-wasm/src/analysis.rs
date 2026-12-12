@@ -152,11 +152,11 @@ fn normalize(a: [f64; 3]) -> [f64; 3] {
     [a[0] / l, a[1] / l, a[2] / l]
 }
 
-pub fn select_electrode_faces(
+pub fn select_electrode_faces_weighted(
     mesh: &Mesh,
     boundary: &[BoundaryFace],
     spec: &ElectrodeSelectionSpec,
-) -> Result<Vec<u32>, FemError> {
+) -> Result<Vec<(u32, f64)>, FemError> {
     let n = normalize(spec.normal);
     let ez = [0.0, 0.0, 1.0];
     let mut v = [
@@ -197,41 +197,72 @@ pub fn select_electrode_faces(
                 c[k] += mesh.nodes[vi as usize][k] / 3.0;
             }
         }
-        let d = sub(c, spec.center);
-        if d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 15.0
-            || d[0] * n[0] + d[1] * n[1] + d[2] * n[2] < -15.0
-        {
+        let dc = sub(c, spec.center);
+        let depth = dot(dc, n);
+        if depth.abs() > 15.0 {
             continue;
         }
-        let x = dot(d, u);
-        let y = dot(d, v);
-        let px = cr * x + sr * y;
-        let py = -sr * x + cr * y;
-        let inside = match spec.shape.as_str() {
-            "circle" => {
-                let r = spec
-                    .d_mm
-                    .ok_or_else(|| FemError::InvalidElectrode("circle requires d_mm".into()))?
-                    / 2.0;
-                px * px + py * py <= r * r
+        let verts = [
+            mesh.nodes[f.nodes[0] as usize],
+            mesh.nodes[f.nodes[1] as usize],
+            mesh.nodes[f.nodes[2] as usize],
+        ];
+        // 15-точечная регулярная барицентрическая решётка i+j+k=4.
+        let mut inside_count = 0usize;
+        let mut total_count = 0usize;
+        for i in 0..=4usize {
+            for j in 0..=(4 - i) {
+                let k = 4 - i - j;
+                let b = [i as f64 / 4.0, j as f64 / 4.0, k as f64 / 4.0];
+                let mut q = [0.0; 3];
+                for a in 0..3 {
+                    for m in 0..3 {
+                        q[m] += b[a] * verts[a][m];
+                    }
+                }
+                let dq = sub(q, spec.center);
+                // Координаты берём по направлению в касательной плоскости, но радиус —
+                // как длину хорды |dq|. Иначе планарная проекция на наклонную кривую
+                // поверхность завышает площадь примерно как 1/cos(theta).
+                let x0 = dot(dq, u);
+                let y0 = dot(dq, v);
+                let planar = (x0 * x0 + y0 * y0).sqrt();
+                let chord = norm3(dq);
+                let scale = if planar > 1e-12 { chord / planar } else { 0.0 };
+                let px = (cr * x0 + sr * y0) * scale;
+                let py = (-sr * x0 + cr * y0) * scale;
+                let inside = match spec.shape.as_str() {
+                    "circle" => {
+                        let r = spec
+                            .d_mm
+                            .ok_or_else(|| FemError::InvalidElectrode("circle requires d_mm".into()))?
+                            / 2.0;
+                        px * px + py * py <= r * r
+                    }
+                    "rect" | "square" => {
+                        let w = spec
+                            .w_mm
+                            .ok_or_else(|| FemError::InvalidElectrode("rect requires w_mm".into()))?;
+                        let h = spec
+                            .h_mm
+                            .ok_or_else(|| FemError::InvalidElectrode("rect requires h_mm".into()))?;
+                        px.abs() <= w / 2.0 && py.abs() <= h / 2.0
+                    }
+                    other => {
+                        return Err(FemError::InvalidElectrode(format!(
+                            "unknown electrode shape {other}"
+                        )))
+                    }
+                };
+                total_count += 1;
+                if inside {
+                    inside_count += 1;
+                }
             }
-            "rect" | "square" => {
-                let w = spec
-                    .w_mm
-                    .ok_or_else(|| FemError::InvalidElectrode("rect requires w_mm".into()))?;
-                let h = spec
-                    .h_mm
-                    .ok_or_else(|| FemError::InvalidElectrode("rect requires h_mm".into()))?;
-                px.abs() <= w / 2.0 && py.abs() <= h / 2.0
-            }
-            other => {
-                return Err(FemError::InvalidElectrode(format!(
-                    "unknown electrode shape {other}"
-                )))
-            }
-        };
-        if inside {
-            out.push(fi as u32);
+        }
+        let frac = inside_count as f64 / total_count as f64;
+        if frac >= 0.05 {
+            out.push((fi as u32, frac));
         }
     }
     if out.is_empty() {
@@ -240,6 +271,17 @@ pub fn select_electrode_faces(
         ));
     }
     Ok(out)
+}
+
+pub fn select_electrode_faces(
+    mesh: &Mesh,
+    boundary: &[BoundaryFace],
+    spec: &ElectrodeSelectionSpec,
+) -> Result<Vec<u32>, FemError> {
+    Ok(select_electrode_faces_weighted(mesh, boundary, spec)?
+        .into_iter()
+        .map(|x| x.0)
+        .collect())
 }
 
 pub struct SpatialGrid {
@@ -309,6 +351,58 @@ impl SpatialGrid {
             }
         }
         None
+    }
+
+    pub fn nearest_tissue_centroid(
+        &self,
+        mesh: &Mesh,
+        p: [f64; 3],
+        tissue_id: u8,
+        radius: f64,
+    ) -> Option<usize> {
+        if p.iter()
+            .enumerate()
+            .any(|(k, x)| *x < self.min[k] || *x > self.max[k])
+        {
+            return None;
+        }
+        let ix = cell_index(p[0], self.min[0], self.max[0]) as isize;
+        let iy = cell_index(p[1], self.min[1], self.max[1]) as isize;
+        let iz = cell_index(p[2], self.min[2], self.max[2]) as isize;
+        let n = Self::N as isize;
+        let r2 = radius * radius;
+        let mut best = (f64::INFINITY, None);
+        for dz in -1..=1isize {
+            for dy in -1..=1isize {
+                for dx in -1..=1isize {
+                    let x = ix + dx;
+                    let y = iy + dy;
+                    let z = iz + dz;
+                    if x < 0 || y < 0 || z < 0 || x >= n || y >= n || z >= n {
+                        continue;
+                    }
+                    let key = (x + n * (y + n * z)) as usize;
+                    for &ti in self.cells.get(&key).into_iter().flatten() {
+                        let ti = ti as usize;
+                        if mesh.tet_tissue[ti] != tissue_id {
+                            continue;
+                        }
+                        let tet = mesh.tets[ti];
+                        let mut c = [0.0; 3];
+                        for &vi in &tet {
+                            for k in 0..3 {
+                                c[k] += mesh.nodes[vi as usize][k] * 0.25;
+                            }
+                        }
+                        let d2 = (c[0] - p[0]).powi(2) + (c[1] - p[1]).powi(2) + (c[2] - p[2]).powi(2);
+                        if d2 < best.0 {
+                            best = (d2, Some(ti));
+                        }
+                    }
+                }
+            }
+        }
+        if best.0 <= r2 { best.1 } else { None }
     }
 }
 
@@ -405,6 +499,109 @@ pub fn sample_points_in_mesh(
                 let en = -(s[4] as f64 * ns[i * 3] + s[5] as f64 * ns[i * 3 + 1] + s[6] as f64 * ns[i * 3 + 2]);
                 out[o + 4] = en as f32;
             }
+        }
+    }
+    out
+}
+
+fn sample_at_tet(
+    mesh: &Mesh,
+    solution: &Solution,
+    ti: usize,
+    p: [f64; 3],
+) -> [f32; 8] {
+    let w = barycentric(mesh, ti, p).unwrap_or([0.25; 4]);
+    let tet = mesh.tets[ti];
+    let mut phi = 0.0;
+    for a in 0..4 {
+        phi += w[a] * solution.phi[tet[a] as usize];
+    }
+    let e = solution.e_tet[ti];
+    let sigma = mesh.tet_sigma[ti];
+    let em = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt();
+    let out = [
+        mesh.tet_tissue[ti] as f32,
+        phi as f32,
+        em as f32,
+        (sigma * em) as f32,
+        e[0] as f32,
+        e[1] as f32,
+        e[2] as f32,
+        0.0,
+    ];
+    out
+}
+
+/// Batch cortical sampling with tissue-aware inward fallbacks.
+/// For each base point tries p - t*n over `offsets`, accepts the first tet of
+/// `tissue_id`, then falls back to the nearest centroid tet of that tissue.
+pub fn sample_points_in_tissue(
+    mesh: &Mesh,
+    grid: &SpatialGrid,
+    solution: &Solution,
+    xyz: &[f64],
+    normals: &[f64],
+    tissue_id: u8,
+    offsets: &[f64],
+    max_fallback_mm: f64,
+) -> Vec<f32> {
+    let full = sample_points_in_tissue_full(mesh, grid, solution, xyz, normals, tissue_id, offsets, max_fallback_mm);
+    let n = xyz.len() / 3;
+    let mut out = vec![f32::NAN; n * 5];
+    for i in 0..n {
+        out[i * 5..i * 5 + 5].copy_from_slice(&full[i * 8..i * 8 + 5]);
+    }
+    out
+}
+
+pub fn sample_points_in_tissue_full(
+    mesh: &Mesh,
+    grid: &SpatialGrid,
+    solution: &Solution,
+    xyz: &[f64],
+    normals: &[f64],
+    tissue_id: u8,
+    offsets: &[f64],
+    max_fallback_mm: f64,
+) -> Vec<f32> {
+    let n = xyz.len() / 3;
+    let mut out = vec![f32::NAN; n * 8];
+    for i in 0..n {
+        let p0 = [xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]];
+        let no = [normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]];
+        let mut chosen = None;
+        for &t in offsets {
+            let p = [p0[0] - t * no[0], p0[1] - t * no[1], p0[2] - t * no[2]];
+            if let Some((ti, _)) = grid.locate(mesh, p) {
+                if mesh.tet_tissue[ti] == tissue_id {
+                    chosen = Some((ti, p));
+                    break;
+                }
+            }
+        }
+        if chosen.is_none() {
+            if let Some(ti) = grid.nearest_tissue_centroid(mesh, p0, tissue_id, max_fallback_mm) {
+                let tet = mesh.tets[ti];
+                let mut c = [0.0; 3];
+                for &vi in &tet {
+                    for k in 0..3 {
+                        c[k] += mesh.nodes[vi as usize][k] * 0.25;
+                    }
+                }
+                chosen = Some((ti, c));
+            }
+        }
+        if let Some((ti, p)) = chosen {
+            let s = sample_at_tet(mesh, solution, ti, p);
+            let o = i * 8;
+            out[o] = s[0];
+            out[o + 1] = s[1];
+            out[o + 2] = s[2];
+            out[o + 3] = s[3];
+            out[o + 4] = -((s[4] as f64) * no[0] + (s[5] as f64) * no[1] + (s[6] as f64) * no[2]) as f32;
+            out[o + 5] = s[4];
+            out[o + 6] = s[5];
+            out[o + 7] = s[6];
         }
     }
     out

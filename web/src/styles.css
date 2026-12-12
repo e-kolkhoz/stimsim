@@ -36,3 +36,19 @@ button.primary { background: var(--accent); color: #fff; border-color: var(--acc
 .statusbar { position: absolute; left: 10px; bottom: 28px; font-size: 11px; color: var(--muted); background: rgba(20,22,28,0.8); padding: 3px 8px; border-radius: 4px; }
 footer { position: absolute; left: 0; right: 0; bottom: 0; padding: 4px 10px; font-size: 11px; color: var(--muted); border-top: 1px solid var(--border); background: var(--panel); }
 .devtag { background: var(--warn); color: #111; font-weight: 700; padding: 0 5px; border-radius: 3px; margin-left: 4px; font-size: 10px; }
+
+.roitable { position:absolute; left:12px; bottom:58px; max-width:720px; max-height:42%; overflow:hidden; z-index:5; background:rgba(20,22,28,.9); }
+.roitable h3 { cursor:pointer; margin:0 0 6px; }
+.tablewrap { max-height:250px; overflow:auto; }
+.roitable table { border-collapse:collapse; font-size:11px; width:100%; }
+.roitable th,.roitable td { padding:2px 5px; border-bottom:1px solid #303542; text-align:right; white-space:nowrap; }
+.roitable th:first-child,.roitable td:first-child { text-align:left; }
+.roitable th { cursor:pointer; color:#9fc7ff; position:sticky; top:0; background:#151820; }
+.roitable tr:hover td { background:#252b36; }
+
+.dens-amber { background:#7a5a16; color:#fff; padding:0 3px; border-radius:3px; }
+.dens-red { background:#9c2b24; color:#fff; padding:0 3px; border-radius:3px; }
+
+.topdocs { position:absolute; right:500px; top:10px; z-index:8; }
+.modalback{position:fixed;inset:0;background:rgba(0,0,0,.6);z-index:50;display:flex;align-items:center;justify-content:center}.modal{max-width:700px;background:#1d2129;border:1px solid #4a5265;border-radius:8px;padding:20px;line-height:1.45}.modal.docs{max-height:82vh;overflow:auto;width:760px}.close{float:right}.disclaimerline{position:absolute;left:12px;bottom:2px;font-size:11px;color:#b8ad82;z-index:6}
+.modal.docs table{border-collapse:collapse;margin:10px 0;width:100%;font-size:12px}.modal.docs th,.modal.docs td{border:1px solid #444c5e;padding:4px 7px;text-align:left}.modal.docs th{background:#242a36}.modal.docs code{background:#11151d;padding:1px 4px;border-radius:3px;color:#d6c68a}.modal.docs pre{background:#11151d;padding:8px;overflow:auto}.modal.docs blockquote{border-left:3px solid #6c7890;margin-left:0;padding-left:12px;color:#c7ccd8}.modal.docs li{margin:4px 0}.modal.docs img{max-width:100%}

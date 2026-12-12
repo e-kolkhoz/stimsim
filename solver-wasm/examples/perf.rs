@@ -39,11 +39,13 @@ fn main() {
     let electrodes = vec![
         Electrode {
             faces: cap_faces(&mesh, &boundary, true, 10.0),
+            weights: None,
             current_a: 1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },
         Electrode {
             faces: cap_faces(&mesh, &boundary, false, 10.0),
+            weights: None,
             current_a: -1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },
@@ -54,11 +56,13 @@ fn main() {
     let cem_electrodes = vec![
         Electrode {
             faces: cap_faces(&mesh, &boundary, true, 10.0),
+            weights: None,
             current_a: 1e-3,
             bc: ElectrodeBc::Cem { z_ohm_m2: 0.003 },
         },
         Electrode {
             faces: cap_faces(&mesh, &boundary, false, 10.0),
+            weights: None,
             current_a: -1e-3,
             bc: ElectrodeBc::Cem { z_ohm_m2: 0.003 },
         },

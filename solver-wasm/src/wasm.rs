@@ -1,6 +1,6 @@
 use crate::analysis::{
     extract_tissue_surface, node_values_in_tissue, sample_plane_in_mesh, sample_point_in_mesh,
-    sample_points_in_mesh,
+    sample_points_in_mesh, sample_points_in_tissue,
     select_electrode_faces as select_faces_core, surface_normal_component as surface_en_core,
     ElectrodeSelectionSpec, SpatialGrid,
 };
@@ -22,6 +22,7 @@ pub struct Solver {
     tissue_surfaces: HashMap<u8, Vec<BoundaryFace>>,
     grid: SpatialGrid,
     solution: Option<Solution>,
+    tet_roi: Option<Vec<u16>>,
 }
 
 #[wasm_bindgen]
@@ -77,6 +78,7 @@ impl Solver {
             tissue_surfaces,
             grid,
             solution: None,
+            tet_roi: None,
         })
     }
 
@@ -110,10 +112,33 @@ impl Solver {
             .map_err(|e| JsError::new(&e.to_string()))
     }
 
+    /// Flat [face0, fraction0, face1, fraction1, ...] with fractional coverage.
+    pub fn select_electrode_faces_weighted(&self, json: &str) -> Result<Vec<f64>, JsError> {
+        let spec: ElectrodeSelectionSpec = serde_json::from_str(json)
+            .map_err(|e| JsError::new(&format!("bad electrode selection json: {e}")))?;
+        let pairs = crate::analysis::select_electrode_faces_weighted(&self.mesh, &self.boundary, &spec)
+            .map_err(|e| JsError::new(&e.to_string()))?;
+        let mut out = Vec::with_capacity(pairs.len() * 2);
+        for (f, w) in pairs {
+            out.push(f as f64);
+            out.push(w);
+        }
+        Ok(out)
+    }
+
     pub fn electrode_area(&self, faces: &[u32]) -> f32 {
         faces
             .iter()
             .map(|&fi| fem::face_area_normal(&self.mesh, &self.boundary[fi as usize]).0 as f32)
+            .sum()
+    }
+
+
+    /// Area for flat [face0, fraction0, face1, fraction1, ...].
+    pub fn electrode_area_weighted(&self, pairs: &[f64]) -> f32 {
+        pairs
+            .chunks_exact(2)
+            .map(|x| fem::face_area_normal(&self.mesh, &self.boundary[x[0] as usize]).0 as f32 * x[1] as f32)
             .sum()
     }
 
@@ -172,6 +197,63 @@ impl Solver {
         out
     }
 
+    pub fn set_tet_roi(&mut self, tet_roi: &[u16]) -> Result<(), JsError> {
+        if tet_roi.len() != self.mesh.tets.len() {
+            return Err(JsError::new("tet_roi length must equal number of tets"));
+        }
+        self.tet_roi = Some(tet_roi.to_vec());
+        Ok(())
+    }
+
+    /// For each ROI id: [roi_id, mean, p95, p99, max], absent ids are NaN.
+    pub fn roi_stats_all(&self, quantity: &str) -> Result<Vec<f32>, JsError> {
+        let solution = self.solution.as_ref().ok_or_else(|| JsError::new("solve has not been run"))?;
+        let roi = self.tet_roi.as_ref().ok_or_else(|| JsError::new("tet_roi is not set"))?;
+        let max_id = roi.iter().copied().max().unwrap_or(0) as usize;
+        let mut out = vec![f32::NAN; (max_id + 1) * 5];
+        let mut vals: Vec<Vec<(f64, f64)>> = vec![Vec::new(); max_id + 1];
+        for (ti, tet) in self.mesh.tets.iter().enumerate() {
+            let rid = roi[ti] as usize;
+            if rid == 0 { continue; }
+            let v0 = self.mesh.nodes[tet[0] as usize];
+            let v1 = self.mesh.nodes[tet[1] as usize];
+            let v2 = self.mesh.nodes[tet[2] as usize];
+            let v3 = self.mesh.nodes[tet[3] as usize];
+            // nodes хранятся в мм; для веса важен только относительный объём.
+            let a = [v1[0]-v0[0], v1[1]-v0[1], v1[2]-v0[2]];
+            let b = [v2[0]-v0[0], v2[1]-v0[1], v2[2]-v0[2]];
+            let c = [v3[0]-v0[0], v3[1]-v0[1], v3[2]-v0[2]];
+            let cross = [
+                a[1]*b[2]-a[2]*b[1],
+                a[2]*b[0]-a[0]*b[2],
+                a[0]*b[1]-a[1]*b[0],
+            ];
+            let vol = (cross[0]*c[0]+cross[1]*c[1]+cross[2]*c[2]).abs()/6.0;
+            let e = solution.e_tet[ti];
+            let em = (e[0]*e[0]+e[1]*e[1]+e[2]*e[2]).sqrt();
+            let val = if quantity == "J" { em * self.mesh.tet_sigma[ti] } else { em };
+            vals[rid].push((val, vol));
+        }
+        for rid in 1..=max_id {
+            let items = &mut vals[rid];
+            if items.is_empty() { continue; }
+            let sw: f64 = items.iter().map(|x| x.1).sum();
+            let mean = items.iter().map(|x| x.0*x.1).sum::<f64>()/sw;
+            let q = |items: &mut Vec<(f64,f64)>, qq: f64| {
+                items.sort_by(|a,b| a.0.partial_cmp(&b.0).unwrap());
+                let target=qq*sw; let mut acc=0.0;
+                for &(v,w) in items.iter() { acc+=w; if acc>=target { return v; } }
+                items.last().map(|x| x.0).unwrap_or(0.0)
+            };
+            let p95=q(&mut items.clone(),0.95);
+            let p99=q(&mut items.clone(),0.99);
+            let maxv=items.iter().map(|x| x.0).fold(0.0,f64::max);
+            let o=rid*5;
+            out[o]=rid as f32; out[o+1]=mean as f32; out[o+2]=p95 as f32; out[o+3]=p99 as f32; out[o+4]=maxv as f32;
+        }
+        Ok(out)
+    }
+
     /// N records [tissue_id, phi, |E|, |J|], NaN outside the mesh.
     pub fn sample_points(&self, xyz: &[f64]) -> Result<Vec<f32>, JsError> {
         let solution = self
@@ -194,6 +276,28 @@ impl Solver {
             return Err(JsError::new("xyz and normals must both be flat [N,3]"));
         }
         Ok(sample_points_in_mesh(&self.mesh, &self.grid, solution, xyz, Some(normals)))
+    }
+
+    /// Tissue-aware cortical batch samples, N records [tissue, phi, |E|, |J|, E_n].
+    pub fn sample_points_in_tissue(&self, xyz: &[f64], normals: &[f64], tissue_id: u8) -> Result<Vec<f32>, JsError> {
+        let solution = self
+            .solution
+            .as_ref()
+            .ok_or_else(|| JsError::new("solve has not been run"))?;
+        if xyz.len() % 3 != 0 || normals.len() != xyz.len() {
+            return Err(JsError::new("xyz and normals must both be flat [N,3]"));
+        }
+        let offsets = [1.0, 0.5, 1.5, 2.0, 3.0];
+        Ok(sample_points_in_tissue(
+            &self.mesh,
+            &self.grid,
+            solution,
+            xyz,
+            normals,
+            tissue_id,
+            &offsets,
+            4.0,
+        ))
     }
 
     /// nu*nv records [tissue_id, phi, |E|, |J|].

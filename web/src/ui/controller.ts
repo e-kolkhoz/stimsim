@@ -1,4 +1,5 @@
 import { loadModel } from '../core/model';
+import { decodeShare } from '../core/share';
 import { CONTACT_Z } from '../core/montage';
 import { signalMetrics } from '../core/signal';
 import type { ElectrodeSpec, MeshBundle } from '../core/types';
@@ -19,8 +20,20 @@ async function initAppImpl() {
   const st = useStore.getState();
   try {
     st.set({ status: 'загрузка модели…', error: undefined });
+    const hm = location.hash.match(/#m=([A-Za-z0-9_-]+)/);
+    if (hm) {
+      const shared = decodeShare(hm[1]);
+      if (shared) useStore.getState().set({ montage: shared.montage, display: { ...useStore.getState().display, ...shared.display } });
+      else console.warn('битый permalink проигнорирован');
+    }
+    const presets = await (await fetch('/assets/presets.json')).json();
+    useStore.getState().set({ presets });
     const model = await loadModel();
     const names = new Set(model.manifest.landmarks.map((x) => x.name));
+    const cur0 = useStore.getState().montage;
+    if (!hm && model.cortexVerts && presets.length && cur0.electrodes[0].landmark === 'N') {
+      useStore.getState().set({ montage: structuredClone(presets[0].montage), presetId: presets[0].id });
+    }
     const cur = useStore.getState().montage;
     if (!cur.electrodes.every((e) => names.has(e.landmark))) {
       const preferred = model.manifest.model_version.startsWith('1.') ? ['F3', 'Cz'] : Array.from(names).slice(0, 2);
@@ -91,10 +104,11 @@ export async function runSolve() {
     const client = s0.client;
     const model = s0.model;
     const selections = s0.montage.electrodes.map((e) => electrodeSelectionSpec(model, e));
-    const faces = await Promise.all(selections.map((x) => client.selectElectrode(x)));
-    const areas = await Promise.all(faces.map((f) => client.electrodeArea(f)));
+    const pairs = await Promise.all(selections.map((x) => client.selectElectrodeWeighted(x)));
+    const areas = await Promise.all(pairs.map((f) => client.electrodeAreaWeighted(f)));
     const electrodes = s0.montage.electrodes.map((e, i) => ({
-      faces: Array.from(faces[i]),
+      faces: Array.from({ length: pairs[i].length / 2 }, (_, j) => Math.round(pairs[i][j * 2])),
+      weights: Array.from({ length: pairs[i].length / 2 }, (_, j) => pairs[i][j * 2 + 1]),
       current_a: i === 0 ? 1e-3 : -1e-3,
       bc: { Cem: { z_ohm_m2: CONTACT_Z[e.contact] } },
     }));
@@ -110,7 +124,9 @@ export async function runSolve() {
         surfaceEn: out.surfaceEn,
         cortexSamples: out.cortexSamples,
         roiSamples,
-        electrodeFaces: [faces[0], faces[1]],
+        roiStatsE: out.roiStatsE,
+        roiStatsJ: out.roiStatsJ,
+        electrodeFaces: [undefined, undefined],
         stats: {
           iterations: out.iterations,
           residual: out.residual,

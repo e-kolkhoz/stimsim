@@ -261,6 +261,10 @@ pub fn choose_ground_node(
         .ok_or(FemError::NoGroundNode)
 }
 
+pub fn electrode_weight(el: &Electrode, i: usize) -> f64 {
+    el.weights.as_ref().and_then(|w| w.get(i)).copied().unwrap_or(1.0)
+}
+
 pub fn build_system(
     mesh: &Mesh,
     stiffness: &CsrMatrix,
@@ -300,13 +304,14 @@ pub fn build_system(
             ElectrodeBc::NeumannUniform => {
                 let mut total_area = 0.0;
                 let mut areas = Vec::with_capacity(el.faces.len());
-                for &fi in &el.faces {
+                for (wi, &fi) in el.faces.iter().enumerate() {
                     let f = boundary_faces.get(fi as usize).ok_or_else(|| {
                         FemError::InvalidElectrode(format!("face index {fi} out of range"))
                     })?;
                     let (area, _) = face_area_normal(mesh, &f);
-                    total_area += area;
-                    areas.push((f, area));
+                    let warea = area * electrode_weight(el, wi);
+                    total_area += warea;
+                    areas.push((f, warea));
                 }
                 if total_area <= 0.0 {
                     return Err(FemError::InvalidElectrode("zero electrode area".into()));
@@ -326,11 +331,12 @@ pub fn build_system(
                 cem_id += 1;
                 let invz = 1.0 / z_ohm_m2;
                 let mut total_area = 0.0;
-                for &fi in &el.faces {
+                for (wi, &fi) in el.faces.iter().enumerate() {
                     let f = boundary_faces.get(fi as usize).ok_or_else(|| {
                         FemError::InvalidElectrode(format!("face index {fi} out of range"))
                     })?;
                     let (area, _) = face_area_normal(mesh, &f);
+                    let area = area * electrode_weight(el, wi);
                     total_area += area;
                     for a in 0..3 {
                         let ia = f.nodes[a] as usize;
@@ -601,10 +607,11 @@ pub fn electrode_raw_normal_fluxes(
         .map(|el| {
             el.faces
                 .iter()
-                .map(|&fi| {
+                .enumerate()
+                .map(|(wi, &fi)| {
                     let f = boundary_faces[fi as usize];
                     let (area, _) = face_area_normal(mesh, &f);
-                    mesh.tet_sigma[f.tet as usize] * en_all[fi as usize] * area
+                    mesh.tet_sigma[f.tet as usize] * en_all[fi as usize] * area * electrode_weight(el, wi)
                 })
                 .sum()
         })

@@ -29,6 +29,8 @@ pub enum ElectrodeBc {
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Electrode {
     pub faces: Vec<u32>,
+    #[serde(default)]
+    pub weights: Option<Vec<f64>>,
     pub current_a: f64,
     pub bc: ElectrodeBc,
 }

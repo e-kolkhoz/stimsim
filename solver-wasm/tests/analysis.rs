@@ -1,7 +1,8 @@
 use std::collections::HashMap;
 use stimsim_solver::analysis::{
     extract_tissue_surface, node_values_in_tissue, sample_plane_in_mesh, sample_point_in_mesh,
-    sample_points_in_mesh, select_electrode_faces, surface_normal_component, ElectrodeSelectionSpec, SpatialGrid,
+    sample_points_in_mesh, sample_points_in_tissue, select_electrode_faces, select_electrode_faces_weighted,
+    surface_normal_component, ElectrodeSelectionSpec, SpatialGrid,
 };
 use stimsim_solver::binio::StimsimBin;
 use stimsim_solver::fem::{assemble, extract_boundary_faces, face_area_normal, solve};
@@ -40,11 +41,13 @@ fn test_solution(
     let electrodes = vec![
         Electrode {
             faces: select_electrode_faces(mesh, &boundary, &spec_n).unwrap(),
+            weights: None,
             current_a: 1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },
         Electrode {
             faces: select_electrode_faces(mesh, &boundary, &spec_s).unwrap(),
+            weights: None,
             current_a: -1e-3,
             bc: ElectrodeBc::NeumannUniform,
         },
@@ -101,19 +104,19 @@ fn test_electrode_selection_area_circle() {
         tissue_id: Some(4),
         tissue_ids: None,
     };
-    let faces = select_electrode_faces(&mesh, &boundary, &spec).unwrap();
-    let area_m2: f64 = faces
+    let pairs = select_electrode_faces_weighted(&mesh, &boundary, &spec).unwrap();
+    let area_m2: f64 = pairs
         .iter()
-        .map(|&fi| face_area_normal(&mesh, &boundary[fi as usize]).0)
+        .map(|&(fi, w)| face_area_normal(&mesh, &boundary[fi as usize]).0 * w)
         .sum();
     let area_mm2 = area_m2 * 1e6;
     let ideal = std::f64::consts::PI * 10.0 * 10.0;
     println!(
         "selected faces={} area_mm2={area_mm2:.3} ideal={ideal:.3}",
-        faces.len()
+        pairs.len()
     );
     assert!(
-        (area_mm2 - ideal).abs() / ideal < 0.10,
+        (area_mm2 - ideal).abs() / ideal < 0.02,
         "area {area_mm2}, ideal {ideal}"
     );
 }
@@ -204,4 +207,45 @@ fn test_batch_sampling_and_tissue_list_selection() {
     spec.tissue_id = Some(4);
     let single = select_electrode_faces(&mesh, &boundary, &spec).unwrap();
     assert_eq!(with_list, single);
+}
+
+#[test]
+fn test_fractional_rect_area_and_tissue_fallback() {
+    let mesh = load();
+    let (_, boundary, sol) = test_solution(&mesh);
+    let spec = ElectrodeSelectionSpec {
+        center: [0.0, 0.0, 95.0],
+        normal: [0.0, 0.0, 1.0],
+        shape: "rect".into(),
+        d_mm: None,
+        w_mm: Some(25.0),
+        h_mm: Some(50.0),
+        rot_deg: 0.0,
+        tissue_id: Some(4),
+        tissue_ids: None,
+    };
+    let pairs = select_electrode_faces_weighted(&mesh, &boundary, &spec).unwrap();
+    let area_m2: f64 = pairs.iter().map(|&(fi, w)| face_area_normal(&mesh, &boundary[fi as usize]).0 * w).sum();
+    let err = (area_m2 * 1e6 - 1250.0).abs() / 1250.0;
+    assert!(err < 0.02, "rect area err {err}");
+
+    // Точки чуть наружу от brain-поверхности должны вернуться в brain fallback'ом.
+    let surf = extract_tissue_surface(&mesh, 1);
+    let mut xyz = Vec::new();
+    let mut normals = Vec::new();
+    for f in surf.iter().take(100) {
+        let mut c = [0.0; 3];
+        for &vi in &f.nodes {
+            for k in 0..3 { c[k] += mesh.nodes[vi as usize][k] / 3.0; }
+        }
+        let l = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
+        let n = [c[0] / l, c[1] / l, c[2] / l];
+        for k in 0..3 {
+            xyz.push(c[k] + 0.3 * n[k]);
+            normals.push(n[k]);
+        }
+    }
+    let grid = SpatialGrid::new(&mesh);
+    let out = sample_points_in_tissue(&mesh, &grid, &sol, &xyz, &normals, 1, &[1.0, 0.5, 1.5, 2.0, 3.0], 4.0);
+    assert!(out.chunks_exact(5).all(|x| x[0] == 1.0), "not all samples in brain");
 }

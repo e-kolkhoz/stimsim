@@ -229,6 +229,24 @@ function sampleScalars(samples: Float32Array, stride: 4 | 5, montage: ReturnType
   return out;
 }
 
+function smoothByOneRing(values: Float32Array, tris: Uint32Array, nverts: number) {
+  // Построение списка соседей без лишних аллокаций по рёбрам треугольников.
+  const adj: number[][] = Array.from({ length: nverts }, () => []);
+  for (let t = 0; t < tris.length; t += 3) {
+    const a = tris[t], b = tris[t + 1], c = tris[t + 2];
+    adj[a].push(b, c); adj[b].push(a, c); adj[c].push(a, b);
+  }
+  const out = new Float32Array(nverts);
+  for (let i = 0; i < nverts; i++) {
+    let acc = 0, nc = 0;
+    for (const j of adj[i]) if (Number.isFinite(values[j])) { acc += values[j]; nc++; }
+    out[i] = Number.isFinite(values[i])
+      ? 0.5 * values[i] + (nc ? 0.5 * acc / nc : 0)
+      : NaN;
+  }
+  return out;
+}
+
 function SampledSurface({ verts, tris, samples, stride, opacity, fallbackColor, onProbe }: {
   verts: Float32Array; tris: Uint32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; onProbe: boolean;
 }) {
@@ -239,7 +257,8 @@ function SampledSurface({ verts, tris, samples, stride, opacity, fallbackColor, 
   const display = useStore((s) => s.display);
   useEffect(() => {
     if (!samples) return;
-    const scalar = sampleScalars(samples, stride, montage, display);
+    let scalar = sampleScalars(samples, stride, montage, display);
+    if (stride === 5 && display.smoothCortex) scalar = smoothByOneRing(scalar, tris, scalar.length);
     const scale = displayScale(scalar, display);
     const cmap = colorMapFor(display.component);
     const arr = new Float32Array(scalar.length * 3);
@@ -250,7 +269,7 @@ function SampledSurface({ verts, tris, samples, stride, opacity, fallbackColor, 
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     geometry.attributes.color.needsUpdate = true;
-  }, [geometry, samples, stride, montage, display]);
+  }, [geometry, samples, stride, montage, display, tris]);
   const click = (e: ThreeEvent<MouseEvent>) => {
     if (!onProbe) return;
     e.stopPropagation();
@@ -258,7 +277,7 @@ function SampledSurface({ verts, tris, samples, stride, opacity, fallbackColor, 
   };
   return (
     <mesh geometry={geometry} onClick={click} visible={opacity > 0}>
-      <meshStandardMaterial color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} roughness={0.72} clippingPlanes={clipping} side={THREE.DoubleSide} />
+      <meshStandardMaterial color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} roughness={0.9} metalness={0} toneMapped={false} clippingPlanes={clipping} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -314,8 +333,8 @@ export function Scene({ view }: { view: [number, number, number] | null }) {
   return (
     <Canvas camera={{ position: [190, -230, 0], up: [0, 0, 1], fov: 45, near: 1, far: 1500 }} gl={{ localClippingEnabled: true, antialias: true }}>
       <color attach="background" args={['#111318']} />
-      <ambientLight intensity={0.55} />
-      <directionalLight position={[120, 80, 180]} intensity={1.15} />
+      <ambientLight intensity={0.7} />
+      <directionalLight position={[120, 80, 180]} intensity={0.6} />
       <directionalLight position={[-100, -80, -80]} intensity={0.35} />
       {display.skinOpacity > 0 && <Surface indices={skinSurface} color={skinColor} opacity={display.skinOpacity} onProbe />}
       {gmSurface ? <Surface indices={gmSurface} color="#b7b7c8" opacity={display.cortexOpacity} colored onProbe /> : <CortexAndRoi />}
