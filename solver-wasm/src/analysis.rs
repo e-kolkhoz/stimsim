@@ -1,0 +1,435 @@
+use crate::fem::{cross, dot, face_area_normal, inverse3, node_m, sub, tet_gradients, FemError};
+use crate::{BoundaryFace, Mesh, Solution};
+use serde::Deserialize;
+use std::collections::HashMap;
+
+pub fn extract_tissue_surface(mesh: &Mesh, tissue_id: u8) -> Vec<BoundaryFace> {
+    const TET_FACES: [[usize; 3]; 4] = [[1, 2, 3], [0, 3, 2], [0, 1, 3], [0, 2, 1]];
+    let mut counts: HashMap<[u32; 3], (usize, [u32; 2])> = HashMap::new();
+    for (ti, tet) in mesh.tets.iter().enumerate() {
+        for f in TET_FACES {
+            let mut key = [tet[f[0]], tet[f[1]], tet[f[2]]];
+            key.sort_unstable();
+            counts
+                .entry(key)
+                .and_modify(|x| {
+                    if x.0 < 2 {
+                        x.1[x.0] = ti as u32;
+                    }
+                    x.0 += 1;
+                })
+                .or_insert((1, [ti as u32, u32::MAX]));
+        }
+    }
+    let mut out = Vec::new();
+    for (key, (count, owners)) in counts {
+        let owner = if count == 1 {
+            (mesh.tet_tissue[owners[0] as usize] == tissue_id).then_some(owners[0])
+        } else if count == 2 {
+            let a = mesh.tet_tissue[owners[0] as usize] == tissue_id;
+            let b = mesh.tet_tissue[owners[1] as usize] == tissue_id;
+            match (a, b) {
+                (true, false) => Some(owners[0]),
+                (false, true) => Some(owners[1]),
+                _ => None,
+            }
+        } else {
+            None
+        };
+        let Some(ti) = owner else { continue };
+        let tet = mesh.tets[ti as usize];
+        let pos: Vec<usize> = key
+            .iter()
+            .map(|x| tet.iter().position(|y| y == x).unwrap())
+            .collect();
+        let opposite_local = (0..4).find(|i| !pos.contains(i)).unwrap();
+        let mut tri = key;
+        let a = node_m(mesh, tri[0]);
+        let b = node_m(mesh, tri[1]);
+        let c = node_m(mesh, tri[2]);
+        let d = node_m(mesh, tet[opposite_local]);
+        if dot(cross(sub(b, a), sub(c, a)), sub(d, a)) > 0.0 {
+            tri.swap(1, 2);
+        }
+        out.push(BoundaryFace {
+            nodes: tri,
+            tet: ti,
+        });
+    }
+    out.sort_by_key(|f| (f.nodes[0], f.nodes[1], f.nodes[2], f.tet));
+    out
+}
+
+pub fn node_values_in_tissue(mesh: &Mesh, solution: &Solution, tissue_id: u8) -> Vec<f32> {
+    let mut esum = vec![[0.0f64; 3]; mesh.nodes.len()];
+    let mut jsum = vec![[0.0f64; 3]; mesh.nodes.len()];
+    let mut wsum = vec![0.0f64; mesh.nodes.len()];
+    for (ti, tet) in mesh.tets.iter().enumerate() {
+        if mesh.tet_tissue[ti] != tissue_id {
+            continue;
+        }
+        let (_, vol) = tet_gradients(mesh, *tet);
+        let e = solution.e_tet[ti];
+        let sigma = mesh.tet_sigma[ti];
+        let j = [sigma * e[0], sigma * e[1], sigma * e[2]];
+        for &v in tet {
+            let vi = v as usize;
+            for k in 0..3 {
+                esum[vi][k] += vol * e[k];
+                jsum[vi][k] += vol * j[k];
+            }
+            wsum[vi] += vol;
+        }
+    }
+    let mut out = vec![f32::NAN; mesh.nodes.len() * 3];
+    for i in 0..mesh.nodes.len() {
+        if wsum[i] > 0.0 {
+            let e = [
+                esum[i][0] / wsum[i],
+                esum[i][1] / wsum[i],
+                esum[i][2] / wsum[i],
+            ];
+            let j = [
+                jsum[i][0] / wsum[i],
+                jsum[i][1] / wsum[i],
+                jsum[i][2] / wsum[i],
+            ];
+            let em = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt();
+            let jm = (j[0] * j[0] + j[1] * j[1] + j[2] * j[2]).sqrt();
+            out[i * 3] = em as f32;
+            out[i * 3 + 1] = jm as f32;
+            out[i * 3 + 2] = solution.phi[i] as f32;
+        }
+    }
+    out
+}
+
+pub fn surface_normal_component(
+    mesh: &Mesh,
+    solution: &Solution,
+    surface: &[BoundaryFace],
+) -> Vec<f32> {
+    let mut acc = vec![0.0f64; mesh.nodes.len()];
+    let mut wsum = vec![0.0f64; mesh.nodes.len()];
+    for f in surface {
+        let (area, n) = face_area_normal(mesh, f);
+        let e = solution.e_tet[f.tet as usize];
+        let en = -(e[0] * n[0] + e[1] * n[1] + e[2] * n[2]);
+        for &v in &f.nodes {
+            acc[v as usize] += en * area;
+            wsum[v as usize] += area;
+        }
+    }
+    let mut out = vec![f32::NAN; mesh.nodes.len()];
+    for i in 0..out.len() {
+        if wsum[i] > 0.0 {
+            out[i] = (acc[i] / wsum[i]) as f32;
+        }
+    }
+    out
+}
+
+#[derive(Clone, Debug, Deserialize)]
+pub struct ElectrodeSelectionSpec {
+    pub center: [f64; 3],
+    pub normal: [f64; 3],
+    pub shape: String,
+    pub d_mm: Option<f64>,
+    pub w_mm: Option<f64>,
+    pub h_mm: Option<f64>,
+    #[serde(default)]
+    pub rot_deg: f64,
+    pub tissue_id: u8,
+}
+
+fn norm3(a: [f64; 3]) -> f64 {
+    dot(a, a).sqrt()
+}
+fn normalize(a: [f64; 3]) -> [f64; 3] {
+    let l = norm3(a);
+    [a[0] / l, a[1] / l, a[2] / l]
+}
+
+pub fn select_electrode_faces(
+    mesh: &Mesh,
+    boundary: &[BoundaryFace],
+    spec: &ElectrodeSelectionSpec,
+) -> Result<Vec<u32>, FemError> {
+    let n = normalize(spec.normal);
+    let ez = [0.0, 0.0, 1.0];
+    let mut v = [
+        ez[0] - dot(ez, n) * n[0],
+        ez[1] - dot(ez, n) * n[1],
+        ez[2] - dot(ez, n) * n[2],
+    ];
+    if norm3(v) < 1e-3 {
+        let ey = [0.0, 1.0, 0.0];
+        v = [
+            ey[0] - dot(ey, n) * n[0],
+            ey[1] - dot(ey, n) * n[1],
+            ey[2] - dot(ey, n) * n[2],
+        ];
+    }
+    v = normalize(v);
+    let u = normalize(cross(v, n));
+    let rot = spec.rot_deg.to_radians();
+    let (cr, sr) = (rot.cos(), rot.sin());
+    let mut out = Vec::new();
+    for (fi, f) in boundary.iter().enumerate() {
+        if mesh.tet_tissue[f.tet as usize] != spec.tissue_id {
+            continue;
+        }
+        let (_, nf) = face_area_normal(mesh, f);
+        if dot(nf, n) <= 0.3 {
+            continue;
+        }
+        let mut c = [0.0; 3];
+        for &vi in &f.nodes {
+            for k in 0..3 {
+                c[k] += mesh.nodes[vi as usize][k] / 3.0;
+            }
+        }
+        let d = sub(c, spec.center);
+        if d[0] * n[0] + d[1] * n[1] + d[2] * n[2] > 15.0
+            || d[0] * n[0] + d[1] * n[1] + d[2] * n[2] < -15.0
+        {
+            continue;
+        }
+        let x = dot(d, u);
+        let y = dot(d, v);
+        let px = cr * x + sr * y;
+        let py = -sr * x + cr * y;
+        let inside = match spec.shape.as_str() {
+            "circle" => {
+                let r = spec
+                    .d_mm
+                    .ok_or_else(|| FemError::InvalidElectrode("circle requires d_mm".into()))?
+                    / 2.0;
+                px * px + py * py <= r * r
+            }
+            "rect" | "square" => {
+                let w = spec
+                    .w_mm
+                    .ok_or_else(|| FemError::InvalidElectrode("rect requires w_mm".into()))?;
+                let h = spec
+                    .h_mm
+                    .ok_or_else(|| FemError::InvalidElectrode("rect requires h_mm".into()))?;
+                px.abs() <= w / 2.0 && py.abs() <= h / 2.0
+            }
+            other => {
+                return Err(FemError::InvalidElectrode(format!(
+                    "unknown electrode shape {other}"
+                )))
+            }
+        };
+        if inside {
+            out.push(fi as u32);
+        }
+    }
+    if out.is_empty() {
+        return Err(FemError::InvalidElectrode(
+            "electrode selection is empty".into(),
+        ));
+    }
+    Ok(out)
+}
+
+pub struct SpatialGrid {
+    min: [f64; 3],
+    max: [f64; 3],
+    cells: HashMap<usize, Vec<u32>>,
+}
+
+impl SpatialGrid {
+    pub const N: usize = 64;
+
+    pub fn new(mesh: &Mesh) -> Self {
+        let mut min = [f64::INFINITY; 3];
+        let mut max = [f64::NEG_INFINITY; 3];
+        for p in &mesh.nodes {
+            for k in 0..3 {
+                min[k] = min[k].min(p[k]);
+                max[k] = max[k].max(p[k]);
+            }
+        }
+        let mut cells: HashMap<usize, Vec<u32>> = HashMap::new();
+        for (ti, tet) in mesh.tets.iter().enumerate() {
+            let mut lo = [usize::MAX; 3];
+            let mut hi = [0usize; 3];
+            for k in 0..3 {
+                let mut a = f64::INFINITY;
+                let mut b = f64::NEG_INFINITY;
+                for &v in tet {
+                    a = a.min(mesh.nodes[v as usize][k]);
+                    b = b.max(mesh.nodes[v as usize][k]);
+                }
+                lo[k] = cell_index(a, min[k], max[k]);
+                hi[k] = cell_index(b, min[k], max[k]);
+            }
+            for iz in lo[2]..=hi[2] {
+                for iy in lo[1]..=hi[1] {
+                    for ix in lo[0]..=hi[0] {
+                        cells
+                            .entry(ix + Self::N * (iy + Self::N * iz))
+                            .or_default()
+                            .push(ti as u32);
+                    }
+                }
+            }
+        }
+        Self { min, max, cells }
+    }
+
+    pub fn bounds(&self) -> ([f64; 3], [f64; 3]) {
+        (self.min, self.max)
+    }
+
+    pub fn locate(&self, mesh: &Mesh, p: [f64; 3]) -> Option<(usize, [f64; 4])> {
+        if p.iter()
+            .enumerate()
+            .any(|(k, x)| *x < self.min[k] || *x > self.max[k])
+        {
+            return None;
+        }
+        let ix = cell_index(p[0], self.min[0], self.max[0]);
+        let iy = cell_index(p[1], self.min[1], self.max[1]);
+        let iz = cell_index(p[2], self.min[2], self.max[2]);
+        let key = ix + Self::N * (iy + Self::N * iz);
+        for &ti in self.cells.get(&key)? {
+            if let Some(w) = barycentric(mesh, ti as usize, p) {
+                return Some((ti as usize, w));
+            }
+        }
+        None
+    }
+}
+
+fn cell_index(x: f64, min: f64, max: f64) -> usize {
+    let n = SpatialGrid::N as f64;
+    let t = if max > min {
+        (x - min) / (max - min)
+    } else {
+        0.0
+    };
+    (t * n).floor().clamp(0.0, n - 1.0) as usize
+}
+
+fn barycentric(mesh: &Mesh, ti: usize, p: [f64; 3]) -> Option<[f64; 4]> {
+    let tet = mesh.tets[ti];
+    let x0 = mesh.nodes[tet[0] as usize];
+    let x1 = mesh.nodes[tet[1] as usize];
+    let x2 = mesh.nodes[tet[2] as usize];
+    let x3 = mesh.nodes[tet[3] as usize];
+    let m = [
+        [x1[0] - x0[0], x2[0] - x0[0], x3[0] - x0[0]],
+        [x1[1] - x0[1], x2[1] - x0[1], x3[1] - x0[1]],
+        [x1[2] - x0[2], x2[2] - x0[2], x3[2] - x0[2]],
+    ];
+    let (inv, det) = inverse3(m);
+    if det.abs() < 1e-15 {
+        return None;
+    }
+    let d = [p[0] - x0[0], p[1] - x0[1], p[2] - x0[2]];
+    let mut l = [0.0; 3];
+    for i in 0..3 {
+        l[i] = inv[i][0] * d[0] + inv[i][1] * d[1] + inv[i][2] * d[2];
+    }
+    let w = [1.0 - l[0] - l[1] - l[2], l[0], l[1], l[2]];
+    if w.iter().all(|&x| x >= -1e-9 && x <= 1.0 + 1e-9) {
+        Some(w)
+    } else {
+        None
+    }
+}
+
+pub fn sample_point_in_mesh(
+    mesh: &Mesh,
+    grid: &SpatialGrid,
+    solution: &Solution,
+    x: f64,
+    y: f64,
+    z: f64,
+) -> [f32; 8] {
+    let mut out = [f32::NAN; 8];
+    if let Some((ti, w)) = grid.locate(mesh, [x, y, z]) {
+        let tet = mesh.tets[ti];
+        let mut phi = 0.0;
+        for a in 0..4 {
+            phi += w[a] * solution.phi[tet[a] as usize];
+        }
+        let e = solution.e_tet[ti];
+        let sigma = mesh.tet_sigma[ti];
+        let em = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt();
+        let jm = sigma * em;
+        out = [
+            mesh.tet_tissue[ti] as f32,
+            phi as f32,
+            em as f32,
+            jm as f32,
+            e[0] as f32,
+            e[1] as f32,
+            e[2] as f32,
+            0.0,
+        ];
+    }
+    out
+}
+
+pub fn sample_plane_in_mesh(
+    mesh: &Mesh,
+    grid: &SpatialGrid,
+    solution: &Solution,
+    axis: usize,
+    offset_mm: f64,
+    nu: usize,
+    nv: usize,
+) -> Vec<f32> {
+    let mut out = vec![f32::NAN; nu * nv * 4];
+    let (min, max) = grid.bounds();
+    for iv in 0..nv {
+        for iu in 0..nu {
+            let fu = if nu > 1 {
+                iu as f64 / (nu - 1) as f64
+            } else {
+                0.0
+            };
+            let fv = if nv > 1 {
+                iv as f64 / (nv - 1) as f64
+            } else {
+                0.0
+            };
+            let p = match axis {
+                0 => [
+                    offset_mm,
+                    min[1] + fu * (max[1] - min[1]),
+                    min[2] + fv * (max[2] - min[2]),
+                ],
+                1 => [
+                    min[0] + fu * (max[0] - min[0]),
+                    offset_mm,
+                    min[2] + fv * (max[2] - min[2]),
+                ],
+                _ => [
+                    min[0] + fu * (max[0] - min[0]),
+                    min[1] + fv * (max[1] - min[1]),
+                    offset_mm,
+                ],
+            };
+            if let Some((ti, w)) = grid.locate(mesh, p) {
+                let tet = mesh.tets[ti];
+                let mut phi = 0.0;
+                for a in 0..4 {
+                    phi += w[a] * solution.phi[tet[a] as usize];
+                }
+                let e = solution.e_tet[ti];
+                let em = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt();
+                let o = (iv * nu + iu) * 4;
+                out[o] = mesh.tet_tissue[ti] as f32;
+                out[o + 1] = phi as f32;
+                out[o + 2] = em as f32;
+                out[o + 3] = mesh.tet_sigma[ti] as f32 * em as f32;
+            }
+        }
+    }
+    out
+}

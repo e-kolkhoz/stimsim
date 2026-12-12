@@ -1,0 +1,171 @@
+use std::collections::HashMap;
+use stimsim_solver::analysis::{
+    extract_tissue_surface, node_values_in_tissue, sample_plane_in_mesh, sample_point_in_mesh,
+    select_electrode_faces, surface_normal_component, ElectrodeSelectionSpec, SpatialGrid,
+};
+use stimsim_solver::binio::StimsimBin;
+use stimsim_solver::fem::{assemble, extract_boundary_faces, face_area_normal, solve};
+use stimsim_solver::{Electrode, ElectrodeBc, Mesh};
+
+fn load() -> Mesh {
+    StimsimBin::open("tests/data/layered_sphere.bin")
+        .unwrap()
+        .mesh()
+        .unwrap()
+}
+
+fn test_solution(
+    mesh: &Mesh,
+) -> (
+    stimsim_solver::fem::CsrMatrix,
+    Vec<stimsim_solver::BoundaryFace>,
+    stimsim_solver::Solution,
+) {
+    let stiffness = assemble(mesh).unwrap();
+    let boundary = extract_boundary_faces(mesh);
+    let spec_n = ElectrodeSelectionSpec {
+        center: [0.0, 0.0, 95.0],
+        normal: [0.0, 0.0, 1.0],
+        shape: "circle".into(),
+        d_mm: Some(20.0),
+        w_mm: None,
+        h_mm: None,
+        rot_deg: 0.0,
+        tissue_id: 4,
+    };
+    let mut spec_s = spec_n.clone();
+    spec_s.center = [0.0, 0.0, -95.0];
+    spec_s.normal = [0.0, 0.0, -1.0];
+    let electrodes = vec![
+        Electrode {
+            faces: select_electrode_faces(mesh, &boundary, &spec_n).unwrap(),
+            current_a: 1e-3,
+            bc: ElectrodeBc::NeumannUniform,
+        },
+        Electrode {
+            faces: select_electrode_faces(mesh, &boundary, &spec_s).unwrap(),
+            current_a: -1e-3,
+            bc: ElectrodeBc::NeumannUniform,
+        },
+    ];
+    let sol = solve(mesh, &stiffness, &boundary, &electrodes, 1e-8, 50_000).unwrap();
+    (stiffness, boundary, sol)
+}
+
+#[test]
+fn test_tissue_surface_closed_and_oriented() {
+    let mesh = load();
+    let surface = extract_tissue_surface(&mesh, 1);
+    assert!(!surface.is_empty());
+    let mut edges: HashMap<(u32, u32), usize> = HashMap::new();
+    for f in &surface {
+        for (a, b) in [(0, 1), (1, 2), (2, 0)] {
+            let x = f.nodes[a];
+            let y = f.nodes[b];
+            edges
+                .entry((x.min(y), x.max(y)))
+                .and_modify(|n| *n += 1)
+                .or_insert(1);
+        }
+        let (_, n) = face_area_normal(&mesh, f);
+        let mut c = [0.0; 3];
+        for &v in &f.nodes {
+            for k in 0..3 {
+                c[k] += mesh.nodes[v as usize][k] / 3.0;
+            }
+        }
+        assert!(
+            c[0] * n[0] + c[1] * n[1] + c[2] * n[2] > 0.0,
+            "brain surface normal points inward"
+        );
+    }
+    assert!(
+        edges.values().all(|&n| n == 2),
+        "brain tissue surface is not closed"
+    );
+}
+
+#[test]
+fn test_electrode_selection_area_circle() {
+    let mesh = load();
+    let boundary = extract_boundary_faces(&mesh);
+    let spec = ElectrodeSelectionSpec {
+        center: [0.0, 0.0, 95.0],
+        normal: [0.0, 0.0, 1.0],
+        shape: "circle".into(),
+        d_mm: Some(20.0),
+        w_mm: None,
+        h_mm: None,
+        rot_deg: 0.0,
+        tissue_id: 4,
+    };
+    let faces = select_electrode_faces(&mesh, &boundary, &spec).unwrap();
+    let area_m2: f64 = faces
+        .iter()
+        .map(|&fi| face_area_normal(&mesh, &boundary[fi as usize]).0)
+        .sum();
+    let area_mm2 = area_m2 * 1e6;
+    let ideal = std::f64::consts::PI * 10.0 * 10.0;
+    println!(
+        "selected faces={} area_mm2={area_mm2:.3} ideal={ideal:.3}",
+        faces.len()
+    );
+    assert!(
+        (area_mm2 - ideal).abs() / ideal < 0.10,
+        "area {area_mm2}, ideal {ideal}"
+    );
+}
+
+#[test]
+fn test_solution_derived_surfaces_and_sampling() {
+    let mesh = load();
+    let (_, _, sol) = test_solution(&mesh);
+    let vals = node_values_in_tissue(&mesh, &sol, 1);
+    assert_eq!(vals.len(), mesh.nodes.len() * 3);
+    assert!(vals
+        .chunks_exact(3)
+        .any(|x| x[0].is_finite() && x[1].is_finite() && x[2].is_finite()));
+    assert!(vals.chunks_exact(3).any(|x| x[0].is_nan()));
+
+    let brain_surface = extract_tissue_surface(&mesh, 1);
+    let en = surface_normal_component(&mesh, &sol, &brain_surface);
+    let mut north = 0.0;
+    let mut nn = 0usize;
+    let mut south = 0.0;
+    let mut ns = 0usize;
+    for f in &brain_surface {
+        let mut c = [0.0; 3];
+        for &v in &f.nodes {
+            for k in 0..3 {
+                c[k] += mesh.nodes[v as usize][k] / 3.0;
+            }
+        }
+        for &v in &f.nodes {
+            let x = en[v as usize];
+            if x.is_finite() {
+                if c[2] > 50.0 {
+                    north += x as f64;
+                    nn += 1;
+                } else if c[2] < -50.0 {
+                    south += x as f64;
+                    ns += 1;
+                }
+            }
+        }
+    }
+    assert!(north / (nn as f64) > 0.0, "north E_n must be positive");
+    assert!(south / (ns as f64) < 0.0, "south E_n must be negative");
+
+    let grid = SpatialGrid::new(&mesh);
+    let center = sample_point_in_mesh(&mesh, &grid, &sol, 0.0, 0.0, 0.0);
+    assert_eq!(center[0], 1.0, "center must be brain tissue");
+    assert!(center[1].is_finite() && center[2].is_finite() && center[3].is_finite());
+    let plane = sample_plane_in_mesh(&mesh, &grid, &sol, 2, 0.0, 16, 16);
+    assert_eq!(plane.len(), 16 * 16 * 4);
+    assert!(plane[0].is_nan(), "plane corner outside sphere must be NaN");
+    let center_idx = (8 * 16 + 8) * 4;
+    assert!(
+        plane[center_idx].is_finite(),
+        "plane center must be inside mesh"
+    );
+}

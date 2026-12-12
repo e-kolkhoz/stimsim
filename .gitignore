@@ -1,0 +1,11 @@
+target/
+node_modules/
+dist/
+.venv/
+build/
+*.bin
+!solver-wasm/tests/data/*.bin
+data/raw/
+__pycache__/
+*.pyc
+solver-wasm/pkg/
