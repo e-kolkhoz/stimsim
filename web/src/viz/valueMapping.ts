@@ -1,0 +1,55 @@
+import { signalMetrics } from '../core/signal';
+import type { DisplayState, MontageSpec } from '../core/types';
+import { percentile } from './colormaps';
+
+type Display = DisplayState & { jUnit: 'A_m2' | 'mA_cm2' };
+
+export function nodeScalarValues(
+  nodeValues: Float32Array | undefined,
+  surfaceEn: Float32Array | undefined,
+  nNodes: number,
+  montage: MontageSpec,
+  display: Display,
+  gmSigma = 0.33,
+): Float32Array {
+  const out = new Float32Array(nNodes).fill(NaN);
+  if (!nodeValues) return out;
+  const sig = signalMetrics(montage);
+  const jconv = display.quantity === 'J' && display.jUnit === 'mA_cm2' ? 0.1 : 1;
+  const qidx = display.quantity === 'E' ? 0 : 1;
+  if (display.component === 'dc_signed') {
+    if (!surfaceEn) return out;
+    for (let i = 0; i < nNodes; i++) {
+      const en = surfaceEn[i];
+      if (Number.isFinite(en)) {
+        const base = display.quantity === 'E' ? en : en * gmSigma;
+        out[i] = base * sig.scaleDc * jconv;
+      }
+    }
+    return out;
+  }
+  const scale = display.component === 'ac' ? sig.scaleAc[display.acMetric] : Math.abs(sig.scaleDc);
+  for (let i = 0; i < nNodes; i++) {
+    const v = nodeValues[i * 3 + qidx];
+    if (Number.isFinite(v) && (!surfaceEn || Number.isFinite(surfaceEn[i]))) out[i] = v * scale * jconv;
+  }
+  return out;
+}
+
+export function displayScale(values: Float32Array, display: Display): number {
+  if (display.scaleMode === 'manual') return Math.max(display.scaleMax, 1e-12);
+  const abs = new Float32Array(values.length);
+  for (let i = 0; i < values.length; i++) abs[i] = Math.abs(values[i]);
+  return Math.max(percentile(abs, 0.99), 1e-12);
+}
+
+export function colorMapFor(component: Display['component']): 'diverging' | 'sequential' | 'warm' {
+  if (component === 'dc_signed') return 'diverging';
+  if (component === 'dc_abs') return 'sequential';
+  return 'warm';
+}
+
+export function unitLabel(display: Display): string {
+  if (display.quantity === 'E') return 'В/м';
+  return display.jUnit === 'mA_cm2' ? 'мА/см²' : 'А/м²';
+}

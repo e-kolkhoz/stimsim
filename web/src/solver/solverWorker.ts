@@ -1,0 +1,78 @@
+/// <reference lib="webworker" />
+import init, { Solver, solver_version } from 'stimsim-solver';
+import type { WorkerRequest, WorkerResponse } from '../core/workerMessages';
+
+let solver: Solver | null = null;
+let gmTissue = 1;
+
+function respond(id: number, ok: boolean, result?: any, error?: string) {
+  const msg: WorkerResponse = ok ? { id, ok: true, result } : { id, ok: false, error: error || 'error' };
+  const transfer: Transferable[] = [];
+  const collect = (x: any) => {
+    if (x instanceof ArrayBuffer) transfer.push(x);
+    else if (ArrayBuffer.isView(x)) transfer.push(x.buffer);
+    else if (Array.isArray(x)) x.forEach(collect);
+    else if (x && typeof x === 'object') Object.values(x).forEach(collect);
+  };
+  if (ok) collect(result);
+  (postMessage as any)(msg, transfer);
+}
+
+async function handle(req: WorkerRequest): Promise<any> {
+  if (req.cmd === 'version') return solver_version();
+  if (req.cmd === 'init') {
+    await init();
+    const t0 = performance.now();
+    gmTissue = req.gmTissue;
+    solver = new Solver(req.nodes, req.tets, req.tetTissue, req.tissueSigma);
+    return { initMs: performance.now() - t0, solverVersion: solver_version() };
+  }
+  if (!solver) throw new Error('Солвер не инициализирован');
+  switch (req.cmd) {
+    case 'selectElectrode':
+      return solver.select_electrode_faces(JSON.stringify(req.spec));
+    case 'electrodeArea':
+      return solver.electrode_area(req.faces);
+    case 'solve': {
+      const t0 = performance.now();
+      const out = solver.solve(req.electrodesJson);
+      const solveMs = performance.now() - t0;
+      const result = {
+        iterations: out.iterations(),
+        residual: out.residual(),
+        solveMs,
+        nodeValues: solver.node_values_in_tissue(gmTissue),
+        surfaceEn: solver.surface_normal_component(gmTissue),
+      };
+      out.free();
+      return result;
+    }
+    case 'samplePlane':
+      return solver.sample_plane(req.axis, req.offset, req.nu, req.nv);
+    case 'samplePoint': {
+      const a = solver.sample_point(req.x, req.y, req.z);
+      return {
+        point: [req.x, req.y, req.z],
+        tissueId: a[0],
+        phi: a[1],
+        eMag: a[2],
+        jMag: a[3],
+        e: [a[4], a[5], a[6]],
+      };
+    }
+    case 'tissueSurface':
+      return solver.tissue_surface(req.tissueId);
+    case 'nodeValues':
+      return solver.node_values_in_tissue(req.tissueId);
+    case 'surfaceEn':
+      return solver.surface_normal_component(req.tissueId);
+  }
+}
+
+onmessage = (ev: MessageEvent<WorkerRequest>) => {
+  const req = ev.data;
+  handle(req).then(
+    (result) => respond(req.id, true, result),
+    (e) => respond(req.id, false, undefined, e instanceof Error ? e.message : String(e)),
+  );
+};

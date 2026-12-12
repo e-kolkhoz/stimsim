@@ -1,0 +1,162 @@
+import { loadModel } from '../core/model';
+import { CONTACT_Z } from '../core/montage';
+import { signalMetrics } from '../core/signal';
+import type { ElectrodeSpec, MeshBundle } from '../core/types';
+import { SolverClient } from '../solver/solverClient';
+import { updateBBox, useStore } from './store';
+
+let solveSeq = 0;
+
+let initPromise: Promise<void> | undefined;
+
+export function initApp(): Promise<void> {
+  if (!initPromise) initPromise = initAppImpl();
+  return initPromise;
+}
+
+async function initAppImpl() {
+  const initT0 = performance.now();
+  const st = useStore.getState();
+  try {
+    st.set({ status: 'загрузка модели…', error: undefined });
+    const model = await loadModel();
+    const client = new SolverClient();
+    useStore.getState().set({ model, client, status: 'инициализация FEM…' });
+    const init = await client.init(model);
+    const gm = model.manifest.tissues.find((t) => t.role === 'gm')!;
+    const skin = model.manifest.tissues.find((t) => t.role === 'skin')!;
+    const [gmSurface, skinSurface] = await Promise.all([client.tissueSurface(gm.id), client.tissueSurface(skin.id)]);
+    const initMs = performance.now() - initT0;
+    useStore.getState().set({
+      gmSurface,
+      skinSurface,
+      solverVersion: init.solverVersion,
+      status: `инициализация ${initMs.toFixed(0)} мс`,
+      result: { electrodeFaces: [undefined, undefined], stats: { iterations: 0, residual: 0, solveMs: 0, initMs, areas: [] } },
+    });
+    updateBBox();
+    await runSolve();
+  } catch (e) {
+    useStore.getState().set({ error: e instanceof Error ? e.message : String(e), status: 'ошибка' });
+  }
+}
+
+function landmark(model: MeshBundle, name: string) {
+  const l = model.manifest.landmarks.find((x) => x.name === name);
+  if (!l) throw new Error(`Нет точки ${name}`);
+  return l;
+}
+
+export function electrodeSelectionSpec(model: MeshBundle, e: ElectrodeSpec) {
+  const l = landmark(model, e.landmark);
+  const skin = model.manifest.tissues.find((t) => t.role === 'skin')!;
+  return {
+    center: l.xyz,
+    normal: l.normal,
+    shape: e.shape,
+    d_mm: e.d_mm,
+    w_mm: e.w_mm,
+    h_mm: e.h_mm,
+    rot_deg: e.rot_deg,
+    tissue_id: skin.id,
+  };
+}
+
+function montageKey() {
+  const s = useStore.getState();
+  return JSON.stringify(s.montage.electrodes);
+}
+
+export async function runSolve() {
+  const s0 = useStore.getState();
+  const key = montageKey();
+  if (!s0.client || !s0.model || s0.result.solvedKey === key) return;
+  const seq = ++solveSeq;
+  try {
+    s0.set({ status: 'расчёт…', error: undefined });
+    const client = s0.client;
+    const model = s0.model;
+    const selections = s0.montage.electrodes.map((e) => electrodeSelectionSpec(model, e));
+    const faces = await Promise.all(selections.map((x) => client.selectElectrode(x)));
+    const areas = await Promise.all(faces.map((f) => client.electrodeArea(f)));
+    const electrodes = s0.montage.electrodes.map((e, i) => ({
+      faces: Array.from(faces[i]),
+      current_a: i === 0 ? 1e-3 : -1e-3,
+      bc: { Cem: { z_ohm_m2: CONTACT_Z[e.contact] } },
+    }));
+    const out = await client.solve(JSON.stringify(electrodes));
+    if (seq !== solveSeq) return;
+    useStore.getState().set({
+      result: {
+        nodeValues: out.nodeValues,
+        surfaceEn: out.surfaceEn,
+        electrodeFaces: [faces[0], faces[1]],
+        stats: {
+          iterations: out.iterations,
+          residual: out.residual,
+          solveMs: out.solveMs,
+          initMs: useStore.getState().result.stats?.initMs ?? 0,
+          areas,
+        },
+        solvedKey: key,
+      },
+      planeData: {},
+      status: 'готово',
+    });
+  } catch (e) {
+    if (seq === solveSeq) useStore.getState().set({ error: e instanceof Error ? e.message : String(e), status: 'ошибка' });
+  }
+}
+
+export async function requestPlane(axis: 'x' | 'y' | 'z') {
+  const s = useStore.getState();
+  if (!s.client) return;
+  const axisNum = { x: 0, y: 1, z: 2 }[axis];
+  const offset = s.display.slices[axis].offset;
+  const key = `${axis}:${offset.toFixed(2)}`;
+  if (s.planeData[key]) return;
+  try {
+    const data = await s.client.samplePlane(axisNum, offset, 192, 192);
+    useStore.getState().set({ planeData: { ...useStore.getState().planeData, [key]: data } });
+  } catch {
+    // Срез может быть запрошен до первого решения; следующий пересчёт повторит запрос.
+  }
+}
+
+export async function probeAt(x: number, y: number, z: number) {
+  const s = useStore.getState();
+  if (!s.client || !s.result.nodeValues) return;
+  let r;
+  try {
+    r = await s.client.samplePoint(x, y, z);
+  } catch {
+    return;
+  }
+  const sig = signalMetrics(s.montage);
+  const scale = s.display.component === 'ac'
+    ? sig.scaleAc[s.display.acMetric]
+    : (s.display.component === 'dc_signed' ? sig.scaleDc : Math.abs(sig.scaleDc));
+  if (Number.isFinite(r.phi)) {
+    r.phi *= scale;
+    r.eMag *= Math.abs(scale);
+    r.jMag *= Math.abs(scale);
+    r.e = [r.e[0] * scale, r.e[1] * scale, r.e[2] * scale];
+  }
+  let eN: number | undefined;
+  const en = s.result.surfaceEn;
+  if (en) {
+    let best = -1;
+    let bd = Infinity;
+    const nodes = s.model!.nodes;
+    for (let i = 0; i < nodes.length / 3; i++) {
+      if (!Number.isFinite(en[i])) continue;
+      const d = (nodes[i * 3] - x) ** 2 + (nodes[i * 3 + 1] - y) ** 2 + (nodes[i * 3 + 2] - z) ** 2;
+      if (d < bd) {
+        bd = d;
+        best = i;
+      }
+    }
+    if (best >= 0 && bd < 25) eN = en[best] * scale;
+  }
+  s.set({ probe: { ...r, eN } });
+}

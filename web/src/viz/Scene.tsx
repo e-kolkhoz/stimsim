@@ -1,0 +1,257 @@
+import { OrbitControls } from '@react-three/drei';
+import { Canvas, ThreeEvent, useThree } from '@react-three/fiber';
+import { useEffect, useMemo } from 'react';
+import * as THREE from 'three';
+import { signalMetrics } from '../core/signal';
+import { probeAt, requestPlane } from '../ui/controller';
+import { useStore } from '../ui/store';
+import { colorMapFor, displayScale, nodeScalarValues, unitLabel } from './valueMapping';
+import { lutColor, normalizedPositive, normalizedSigned } from './colormaps';
+import { bboxCenterSize, surfaceGeometry } from './geometry';
+import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
+
+function useClippingPlanes() {
+  const display = useStore((s) => s.display);
+  return useMemo(() => {
+    const out: THREE.Plane[] = [];
+    (['x', 'y', 'z'] as const).forEach((axis, ai) => {
+      if (!display.slices[axis].enabled) return;
+      const sign = display.sliceFlip ? 1 : -1;
+      const n = [0, 0, 0];
+      n[ai] = sign;
+      out.push(new THREE.Plane(new THREE.Vector3(n[0], n[1], n[2]), -sign * display.slices[axis].offset));
+    });
+    return out;
+  }, [display]);
+}
+
+function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint32Array; color: string; opacity: number; colored?: boolean; onProbe: boolean }) {
+  const nodes = useStore((s) => s.model?.nodes);
+  const clipping = useClippingPlanes();
+  const geometry = useMemo(() => (nodes && indices ? surfaceGeometry(nodes.slice(), indices.slice()) : undefined), [nodes, indices]);
+  useEffect(() => () => geometry?.dispose(), [geometry]);
+  const values = useStore((s) => s.result.nodeValues);
+  const en = useStore((s) => s.result.surfaceEn);
+  const montage = useStore((s) => s.montage);
+  const display = useStore((s) => s.display);
+  useEffect(() => {
+    if (!geometry || !colored || !nodes || !values) return;
+    const gmSigma = useStore.getState().model?.manifest.tissues.find((t) => t.role === 'gm')?.sigma ?? 0.33;
+    const scalar = nodeScalarValues(values, en, nodes.length / 3, montage, display, gmSigma);
+    const scale = displayScale(scalar, display);
+    const cmap = colorMapFor(display.component);
+    const arr = new Float32Array(nodes.length);
+    for (let i = 0; i < nodes.length / 3; i++) {
+      const x = display.component === 'dc_signed' ? normalizedSigned(scalar[i], scale) : normalizedPositive(scalar[i], scale);
+      const c = lutColor(cmap, x);
+      arr[i * 3] = c[0];
+      arr[i * 3 + 1] = c[1];
+      arr[i * 3 + 2] = c[2];
+    }
+    geometry.setAttribute('color', new THREE.BufferAttribute(arr, 3));
+    geometry.attributes.color.needsUpdate = true;
+  }, [geometry, colored, nodes, values, en, montage, display]);
+  if (!geometry) return null;
+  const click = (e: ThreeEvent<MouseEvent>) => {
+    if (!onProbe) return;
+    e.stopPropagation();
+    probeAt(e.point.x, e.point.y, e.point.z);
+  };
+  return (
+    <mesh geometry={geometry} onClick={click} visible={opacity > 0}>
+      <meshStandardMaterial
+        color={colored ? '#ffffff' : color}
+        vertexColors={!!colored}
+        transparent={opacity < 1}
+        opacity={opacity}
+        roughness={0.72}
+        metalness={0.02}
+        clippingPlanes={clipping}
+        side={THREE.DoubleSide}
+      />
+    </mesh>
+  );
+}
+
+function Electrode({ index }: { index: 0 | 1 }) {
+  const model = useStore((s) => s.model);
+  const montage = useStore((s) => s.montage);
+  const spec = montage.electrodes[index];
+  const lm = model?.manifest.landmarks.find((x) => x.name === spec.landmark);
+  const obj = useMemo(() => {
+    if (!lm) return null;
+    const n = new THREE.Vector3(...lm.normal).normalize();
+    const ez = new THREE.Vector3(0, 0, 1);
+    let v = ez.clone().sub(n.clone().multiplyScalar(ez.dot(n)));
+    if (v.length() < 1e-3) v = new THREE.Vector3(0, 1, 0).sub(n.clone().multiplyScalar(new THREE.Vector3(0, 1, 0).dot(n)));
+    v.normalize();
+    const u = new THREE.Vector3().crossVectors(v, n).normalize();
+    const m = new THREE.Matrix4().makeBasis(u, v, n);
+    const q = new THREE.Quaternion().setFromRotationMatrix(m);
+    const pos = new THREE.Vector3(...lm.xyz).add(n.clone().multiplyScalar(1.5));
+    return { q, pos, n };
+  }, [lm]);
+  if (!obj || !lm) return null;
+  const hf = montage.mode === 'hf_trns';
+  const anodeIndex = montage.polarity_swapped ? 1 : 0;
+  const color = hf ? '#e58a22' : (index === anodeIndex ? '#c93b32' : '#2e67c8');
+  const rot = spec.rot_deg * Math.PI / 180;
+  return (
+    <group position={obj.pos} quaternion={obj.q}>
+      <group rotation={[0, 0, rot]}>
+        {spec.shape === 'circle' ? (
+          <mesh rotation={[Math.PI / 2, 0, 0]}>
+            <cylinderGeometry args={[(spec.d_mm ?? 20) / 2, (spec.d_mm ?? 20) / 2, 3, 48]} />
+            <meshStandardMaterial color={color} roughness={0.45} />
+          </mesh>
+        ) : (
+          <mesh>
+            <boxGeometry args={[spec.w_mm ?? 50, spec.h_mm ?? 50, 3]} />
+            <meshStandardMaterial color={color} roughness={0.45} />
+          </mesh>
+        )}
+      </group>
+    </group>
+  );
+}
+
+function planeTexture(
+  data: Float32Array,
+  nu: number,
+  nv: number,
+  display: ReturnType<typeof useStore.getState>['display'],
+  montage: ReturnType<typeof useStore.getState>['montage'],
+  nodeValues: Float32Array | undefined,
+) {
+  const s = useStore.getState();
+  const nodes = s.model?.nodes;
+  if (!nodes || !nodeValues) return new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  const gmSigma = s.model?.manifest.tissues.find((t) => t.role === 'gm')?.sigma ?? 0.33;
+  const scalar = nodeScalarValues(nodeValues, s.result.surfaceEn, nodes.length / 3, montage, display, gmSigma);
+  const scale = displayScale(scalar, display);
+  const cmap = colorMapFor(display.component);
+  const jconv = display.quantity === 'J' && display.jUnit === 'mA_cm2' ? 0.1 : 1;
+  const sigScale = display.component === 'ac' ? planeAcScale(montage, display.acMetric) : Math.abs(planeDcScale(montage));
+  const rgba = new Uint8Array(nu * nv * 4);
+  for (let i = 0; i < nu * nv; i++) {
+    const tissue = data[i * 4];
+    const e = data[i * 4 + 2];
+    const j = data[i * 4 + 3];
+    if (!Number.isFinite(tissue) || !Number.isFinite(e)) {
+      rgba[i * 4 + 3] = 0;
+      continue;
+    }
+    // На плоском срезе нет однозначной нормали коры, поэтому даже в dc_signed здесь используется модуль.
+    const q = (display.quantity === 'E' ? e : j) * sigScale * jconv;
+    const x = normalizedPositive(q, scale);
+    const c = lutColor(cmap, x);
+    rgba[i * 4] = Math.round(c[0] * 255);
+    rgba[i * 4 + 1] = Math.round(c[1] * 255);
+    rgba[i * 4 + 2] = Math.round(c[2] * 255);
+    rgba[i * 4 + 3] = 255;
+  }
+  const tex = new THREE.DataTexture(rgba, nu, nv, THREE.RGBAFormat);
+  tex.needsUpdate = true;
+  tex.magFilter = THREE.LinearFilter;
+  tex.minFilter = THREE.LinearFilter;
+  return tex;
+}
+
+function planeDcScale(montage: ReturnType<typeof useStore.getState>['montage']): number {
+  return signalMetrics(montage).scaleDc;
+}
+
+function planeAcScale(
+  montage: ReturnType<typeof useStore.getState>['montage'],
+  metric: 'rms' | 'peak' | 'p2p',
+): number {
+  return signalMetrics(montage).scaleAc[metric];
+}
+
+function SlicePlane({ axis }: { axis: 'x' | 'y' | 'z' }) {
+  const display = useStore((s) => s.display);
+  const bbox = useStore((s) => s.bbox);
+  const planeData = useStore((s) => s.planeData);
+  const montage = useStore((s) => s.montage);
+  const nodeValues = useStore((s) => s.result.nodeValues);
+  const solvedKey = useStore((s) => s.result.solvedKey);
+  const sliceEnabled = display.slices[axis].enabled;
+  const offset = display.slices[axis].offset;
+  const key = `${axis}:${offset.toFixed(2)}`;
+  useEffect(() => {
+    if (sliceEnabled) requestPlane(axis);
+  }, [sliceEnabled, offset, axis, solvedKey]);
+  const data = planeData[key];
+  const geom = useMemo(() => {
+    const { center, size } = bboxCenterSize(bbox.min, bbox.max);
+    const ai = { x: 0, y: 1, z: 2 }[axis];
+    const pos = [...center] as [number, number, number];
+    pos[ai] = offset;
+    const dims: [number, number] = axis === 'x' ? [size[1], size[2]] : axis === 'y' ? [size[0], size[2]] : [size[0], size[1]];
+    const u = axis === 'x' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(1, 0, 0);
+    const v = axis === 'z' ? new THREE.Vector3(0, 1, 0) : new THREE.Vector3(0, 0, 1);
+    const n = new THREE.Vector3().crossVectors(u, v);
+    const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, n));
+    return { pos, dims, q };
+  }, [axis, bbox, offset]);
+  const texture = useMemo(() => (data ? planeTexture(data, 192, 192, display, montage, nodeValues) : undefined), [data, display, montage, nodeValues]);
+  useEffect(() => () => texture?.dispose(), [texture]);
+  if (!display.slices[axis].enabled || !texture) return null;
+  return (
+    <mesh position={geom.pos} quaternion={geom.q} onClick={(e) => { e.stopPropagation(); probeAt(e.point.x, e.point.y, e.point.z); }}>
+      <planeGeometry args={geom.dims} />
+      <meshBasicMaterial map={texture} transparent alphaTest={0.01} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
+function ProbeMarker() {
+  const probe = useStore((s) => s.probe);
+  if (!probe || !Number.isFinite(probe.tissueId)) return null;
+  return (
+    <mesh position={probe.point}>
+      <sphereGeometry args={[1.8, 16, 16]} />
+      <meshBasicMaterial color="#f4e04d" depthTest={false} />
+    </mesh>
+  );
+}
+
+function CameraSetter({ view }: { view: [number, number, number] | null }) {
+  const camera = useThree((s) => s.camera);
+  const controls = useThree((s) => s.controls) as OrbitControlsImpl | null;
+  useEffect(() => {
+    if (!view) return;
+    camera.position.set(view[0], view[1], view[2]);
+    camera.lookAt(0, 0, 0);
+    controls?.target.set(0, 0, 0);
+    controls?.update();
+  }, [view, camera, controls]);
+  return null;
+}
+
+export function Scene({ view }: { view: [number, number, number] | null }) {
+  const display = useStore((s) => s.display);
+  const gmSurface = useStore((s) => s.gmSurface);
+  const skinSurface = useStore((s) => s.skinSurface);
+  const skinColor = useStore((s) => s.model?.manifest.tissues.find((t) => t.role === 'skin')?.color ?? '#c98f72');
+  return (
+    <Canvas camera={{ position: [190, -230, 0], up: [0, 0, 1], fov: 45, near: 1, far: 1500 }} gl={{ localClippingEnabled: true, antialias: true }}>
+      <color attach="background" args={['#111318']} />
+      <ambientLight intensity={0.55} />
+      <directionalLight position={[120, 80, 180]} intensity={1.15} />
+      <directionalLight position={[-100, -80, -80]} intensity={0.35} />
+      {display.skinOpacity > 0 && <Surface indices={skinSurface} color={skinColor} opacity={display.skinOpacity} onProbe />}
+      <Surface indices={gmSurface} color="#b7b7c8" opacity={display.cortexOpacity} colored onProbe />
+      <Electrode index={0} />
+      <Electrode index={1} />
+      <SlicePlane axis="x" />
+      <SlicePlane axis="y" />
+      <SlicePlane axis="z" />
+      <ProbeMarker />
+      <OrbitControls makeDefault enableDamping dampingFactor={0.08} />
+      <CameraSetter view={view} />
+    </Canvas>
+  );
+}
+
+export { unitLabel };
