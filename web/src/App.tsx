@@ -19,6 +19,26 @@ const VIEWS: Record<string, [number, number, number]> = {
 
 type MobileDrawer = 'none' | 'left' | 'right';
 
+function BusyOverlay() {
+  const busySince = useStore((s) => s.busySince);
+  const status = useStore((s) => s.status);
+  const model = useStore((s) => s.model);
+  const [, tick] = useState(0);
+  useEffect(() => {
+    if (busySince === undefined) return;
+    const t = window.setInterval(() => tick((x) => x + 1), 200);
+    return () => window.clearInterval(t);
+  }, [busySince]);
+  if (!model || busySince === undefined) return null;
+  const sec = (performance.now() - busySince) / 1000;
+  return (
+    <div className="busyoverlay">
+      <div className="busytext">{status} · {sec.toFixed(1)} с</div>
+      <div className="busybar"><div className="busybar-inner" /></div>
+    </div>
+  );
+}
+
 export default function App() {
   const model = useStore((s) => s.model);
   const status = useStore((s) => s.status);
@@ -27,6 +47,7 @@ export default function App() {
   const solverVersion = useStore((s) => s.solverVersion);
   const montage = useStore((s) => s.montage);
   const auto = useStore((s) => s.autoSolve);
+  const busy = useStore((s) => s.busySince !== undefined);
   const [view, setView] = useState<[number, number, number] | null>(null);
   const [docPage, setDocPage] = useState<DocPage>('');
   const [mobileDrawer, setMobileDrawer] = useState<MobileDrawer>('none');
@@ -63,6 +84,7 @@ export default function App() {
       <main className="viewport">
         <div className="canvas-wrap">
           {!model ? <div className="loading">{status || 'загрузка…'}</div> : <Scene view={view} />}
+          <BusyOverlay />
           <div className="topbar">
             <div className="topbar-group topbar-actions">
               <button className="mobileonly" onClick={() => toggleDrawer('left')}>Монтаж</button>
@@ -78,7 +100,7 @@ export default function App() {
           <RoiTable />
           <ColorBar />
           <div className="statusbar">
-            {status}{error ? ` · ${error}` : ''}{stats ? ` · ${stats.iterations} итер · невязка ${stats.residual.toExponential(2)} · solve ${stats.solveMs.toFixed(0)} мс · init ${stats.initMs.toFixed(0)} мс` : ''}
+            {status}{error ? ` · ${error}` : ''}{!busy && stats ? ` · ${stats.iterations} итер · невязка ${stats.residual.toExponential(2)} · solve ${stats.solveMs.toFixed(0)} мс · init ${stats.initMs.toFixed(0)} мс` : ''}
           </div>
         </div>
         <footer>

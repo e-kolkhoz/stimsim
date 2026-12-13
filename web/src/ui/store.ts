@@ -29,6 +29,7 @@ interface AppState {
   result: ResultState;
   probe?: ProbeInfo;
   status: string;
+  busySince?: number;
   error?: string;
   autoSolve: boolean;
   planeData: Record<string, Float32Array>;

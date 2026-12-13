@@ -100,7 +100,7 @@ export async function runSolve() {
   if (!s0.client || !s0.model || s0.result.solvedKey === key) return;
   const seq = ++solveSeq;
   try {
-    s0.set({ status: 'расчёт…', error: undefined });
+    s0.set({ status: 'расчёт поля…', error: undefined, busySince: performance.now() });
     const client = s0.client;
     const model = s0.model;
     const selections = s0.montage.electrodes.map((e) => electrodeSelectionSpec(model, e));
@@ -138,9 +138,10 @@ export async function runSolve() {
       },
       planeData: {},
       status: 'готово',
+      busySince: undefined,
     });
   } catch (e) {
-    if (seq === solveSeq) useStore.getState().set({ error: e instanceof Error ? e.message : String(e), status: 'ошибка' });
+    if (seq === solveSeq) useStore.getState().set({ error: e instanceof Error ? e.message : String(e), status: 'ошибка', busySince: undefined });
   }
 }
 
