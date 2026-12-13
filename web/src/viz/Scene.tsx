@@ -5,9 +5,10 @@ import * as THREE from 'three';
 import { signalMetrics } from '../core/signal';
 import { probeAt, requestPlane } from '../ui/controller';
 import { useStore } from '../ui/store';
-import { colorMapFor, displayScale, nodeScalarValues, unitLabel } from './valueMapping';
+import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, unitLabel } from './valueMapping';
 import { lutColor, normalizedPositive, normalizedSigned } from './colormaps';
 import { bboxCenterSize, surfaceGeometry } from './geometry';
+import { buildConformalElectrodeGeometry } from './electrodeMesh';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 
 function useClippingPlanes() {
@@ -60,6 +61,7 @@ function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint
   return (
     <mesh geometry={geometry} onClick={click} visible={opacity > 0}>
       <meshStandardMaterial
+        key={colored ? 'colored' : 'plain'}
         color={colored ? '#ffffff' : color}
         vertexColors={!!colored}
         transparent={opacity < 1}
@@ -76,8 +78,15 @@ function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint
 function Electrode({ index }: { index: 0 | 1 }) {
   const model = useStore((s) => s.model);
   const montage = useStore((s) => s.montage);
+  const skinSurface = useStore((s) => s.skinSurface);
+  const clipping = useClippingPlanes();
   const spec = montage.electrodes[index];
   const lm = model?.manifest.landmarks.find((x) => x.name === spec.landmark);
+  const conformal = useMemo(() => {
+    if (!model?.nodes || !skinSurface || !lm) return null;
+    return buildConformalElectrodeGeometry(model.nodes, skinSurface, lm.xyz, lm.normal, spec);
+  }, [model?.nodes, skinSurface, lm, spec]);
+  useEffect(() => () => conformal?.dispose(), [conformal]);
   const obj = useMemo(() => {
     if (!lm) return null;
     const n = new THREE.Vector3(...lm.normal).normalize();
@@ -95,6 +104,13 @@ function Electrode({ index }: { index: 0 | 1 }) {
   const hf = montage.mode === 'hf_trns';
   const anodeIndex = montage.polarity_swapped ? 1 : 0;
   const color = hf ? '#e58a22' : (index === anodeIndex ? '#c93b32' : '#2e67c8');
+  if (conformal) {
+    return (
+      <mesh geometry={conformal}>
+        <meshStandardMaterial color={color} roughness={0.45} metalness={0.02} clippingPlanes={clipping} side={THREE.DoubleSide} />
+      </mesh>
+    );
+  }
   const rot = spec.rot_deg * Math.PI / 180;
   return (
     <group position={obj.pos} quaternion={obj.q}>
@@ -206,29 +222,6 @@ function SlicePlane({ axis }: { axis: 'x' | 'y' | 'z' }) {
 }
 
 
-function sampleScalars(samples: Float32Array, stride: 4 | 5, montage: ReturnType<typeof useStore.getState>['montage'], display: ReturnType<typeof useStore.getState>['display']) {
-  const m = signalMetrics(montage);
-  const out = new Float32Array(samples.length / stride);
-  const jconv = display.quantity === 'J' && display.jUnit === 'mA_cm2' ? 0.1 : 1;
-  for (let i = 0; i < out.length; i++) {
-    const e = samples[i * stride + 2];
-    const j = samples[i * stride + 3];
-    const en = stride === 5 ? samples[i * stride + 4] : Math.abs(e);
-    let v: number;
-    if (display.component === 'dc_signed') {
-      if (display.quantity === 'E') v = en;
-      else {
-        const tissue = Math.round(samples[i * stride]);
-        const sigma = useStore.getState().model?.manifest.tissues.find((t) => t.id === tissue)?.sigma ?? 1;
-        v = en * sigma;
-      }
-    } else v = display.quantity === 'E' ? e : j;
-    const scale = display.component === 'ac' ? m.scaleAc[display.acMetric] : display.component === 'dc_signed' ? m.scaleDc : Math.abs(m.scaleDc);
-    out[i] = v * scale * jconv;
-  }
-  return out;
-}
-
 function smoothByOneRing(values: Float32Array, tris: Uint32Array, nverts: number) {
   // Построение списка соседей без лишних аллокаций по рёбрам треугольников.
   const adj: number[][] = Array.from({ length: nverts }, () => []);
@@ -247,17 +240,18 @@ function smoothByOneRing(values: Float32Array, tris: Uint32Array, nverts: number
   return out;
 }
 
-function SampledSurface({ verts, tris, samples, stride, opacity, fallbackColor, onProbe }: {
-  verts: Float32Array; tris: Uint32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; onProbe: boolean;
+function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fallbackColor, onProbe }: {
+  verts: Float32Array; tris: Uint32Array; refNormals?: Float32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; onProbe: boolean;
 }) {
   const clipping = useClippingPlanes();
-  const geometry = useMemo(() => surfaceGeometry(verts.slice(), tris.slice()), [verts, tris]);
+  const geometry = useMemo(() => surfaceGeometry(verts.slice(), tris.slice(), refNormals), [verts, tris, refNormals]);
   useEffect(() => () => geometry.dispose(), [geometry]);
   const montage = useStore((s) => s.montage);
   const display = useStore((s) => s.display);
   useEffect(() => {
     if (!samples) return;
-    let scalar = sampleScalars(samples, stride, montage, display);
+    const tissues = useStore.getState().model?.manifest.tissues ?? [];
+    let scalar = sampleScalars(samples, stride, montage, display, tissues);
     if (stride === 5 && display.smoothCortex) scalar = smoothByOneRing(scalar, tris, scalar.length);
     const scale = displayScale(scalar, display);
     const cmap = colorMapFor(display.component);
@@ -277,7 +271,7 @@ function SampledSurface({ verts, tris, samples, stride, opacity, fallbackColor, 
   };
   return (
     <mesh geometry={geometry} onClick={click} visible={opacity > 0}>
-      <meshStandardMaterial color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} roughness={0.9} metalness={0} toneMapped={false} clippingPlanes={clipping} side={THREE.DoubleSide} />
+      <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} roughness={0.68} metalness={0.02} clippingPlanes={clipping} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -290,7 +284,7 @@ function CortexAndRoi() {
   if (!model?.cortexVerts || !model.cortexTris) return null;
   return (
     <>
-      <SampledSurface verts={model.cortexVerts} tris={model.cortexTris} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" onProbe />
+      <SampledSurface verts={model.cortexVertsRaw ?? model.cortexVerts} tris={model.cortexTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" onProbe />
       {Object.entries(model.roiSurfaces).map(([key, surf]) => {
         const roi = model.manifest.rois.find((r) => r.key === key);
         const visible = roiVisible[key] ?? false;
@@ -331,7 +325,7 @@ export function Scene({ view }: { view: [number, number, number] | null }) {
   const skinSurface = useStore((s) => s.skinSurface);
   const skinColor = useStore((s) => s.model?.manifest.tissues.find((t) => t.role === 'skin')?.color ?? '#c98f72');
   return (
-    <Canvas camera={{ position: [190, -230, 0], up: [0, 0, 1], fov: 45, near: 1, far: 1500 }} gl={{ localClippingEnabled: true, antialias: true }}>
+    <Canvas camera={{ position: [-170, 230, 60], up: [0, 0, 1], fov: 45, near: 1, far: 1500 }} gl={{ localClippingEnabled: true, antialias: true }}>
       <color attach="background" args={['#111318']} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[120, 80, 180]} intensity={0.6} />

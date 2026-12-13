@@ -63,13 +63,13 @@ export const useStore = create<AppState>((set) => ({
   presetId: undefined,
   display: {
     quantity: 'J',
-    component: 'dc_signed',
+    component: 'dc_abs',
     acMetric: 'rms',
     scaleMode: 'auto_p99',
     scaleMax: 1,
     cortexOpacity: 1,
-    skinOpacity: 0.12,
-    smoothCortex: true,
+    skinOpacity: 0.18,
+    smoothCortex: false,
     slices: {
       x: { enabled: false, offset: 0 },
       y: { enabled: false, offset: 0 },

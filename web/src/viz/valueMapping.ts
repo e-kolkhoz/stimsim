@@ -36,11 +36,40 @@ export function nodeScalarValues(
   return out;
 }
 
+export function sampleScalars(
+  samples: Float32Array,
+  stride: 4 | 5,
+  montage: MontageSpec,
+  display: Display,
+  tissues: readonly { id: number; sigma: number }[],
+): Float32Array {
+  const m = signalMetrics(montage);
+  const out = new Float32Array(samples.length / stride);
+  const jconv = display.quantity === 'J' && display.jUnit === 'mA_cm2' ? 0.1 : 1;
+  for (let i = 0; i < out.length; i++) {
+    const e = samples[i * stride + 2];
+    const j = samples[i * stride + 3];
+    const en = stride === 5 ? samples[i * stride + 4] : Math.abs(e);
+    let v: number;
+    if (display.component === 'dc_signed') {
+      if (display.quantity === 'E') v = en;
+      else {
+        const tissue = Math.round(samples[i * stride]);
+        const sigma = tissues.find((t) => t.id === tissue)?.sigma ?? 1;
+        v = en * sigma;
+      }
+    } else v = display.quantity === 'E' ? e : j;
+    const scale = display.component === 'ac' ? m.scaleAc[display.acMetric] : display.component === 'dc_signed' ? m.scaleDc : Math.abs(m.scaleDc);
+    out[i] = v * scale * jconv;
+  }
+  return out;
+}
+
 export function displayScale(values: Float32Array, display: Display): number {
   if (display.scaleMode === 'manual') return Math.max(display.scaleMax, 1e-12);
   const abs = new Float32Array(values.length);
   for (let i = 0; i < values.length; i++) abs[i] = Math.abs(values[i]);
-  return Math.max(percentile(abs, 0.99), 1e-12);
+  return Math.max(percentile(abs, display.component === 'dc_signed' ? 0.995 : 0.99), 1e-12);
 }
 
 export function colorMapFor(component: Display['component']): 'diverging' | 'sequential' | 'warm' {

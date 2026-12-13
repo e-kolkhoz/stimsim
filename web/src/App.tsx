@@ -10,8 +10,8 @@ import { ColorBar } from './viz/ColorBar';
 import { Scene } from './viz/Scene';
 
 const VIEWS: Record<string, [number, number, number]> = {
-  'спереди': [0, -300, 0],
-  'сзади': [0, 300, 0],
+  'спереди': [0, 300, 0],
+  'сзади': [0, -300, 0],
   'слева': [-300, 0, 0],
   'справа': [300, 0, 0],
   'сверху': [0, -30, 300],

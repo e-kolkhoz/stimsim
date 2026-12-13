@@ -2,8 +2,17 @@ export type ColorMapName = 'diverging' | 'sequential' | 'warm';
 
 type Rgb = [number, number, number];
 
-const diverging: Rgb[] = [[35, 75, 180], [70, 130, 220], [150, 190, 235], [58, 58, 58], [235, 135, 110], [220, 70, 45], [145, 15, 20]];
-const infernoish: Rgb[] = [[0, 0, 4], [40, 11, 84], [101, 21, 110], [159, 42, 99], [212, 72, 66], [245, 125, 21], [252, 194, 67], [252, 255, 164]];
+const diverging: Rgb[] = [
+  [22, 58, 165], [48, 108, 212], [118, 162, 226],
+  [190, 192, 198],
+  [230, 146, 128], [214, 66, 48], [156, 16, 22],
+];
+const turbo: Rgb[] = [
+  [48, 18, 59], [65, 69, 171], [70, 118, 238], [56, 165, 251],
+  [27, 208, 213], [36, 236, 167], [97, 252, 108], [164, 252, 60],
+  [210, 233, 53], [244, 199, 58], [254, 155, 45], [244, 101, 22],
+  [218, 57, 7], [178, 26, 1], [122, 4, 3],
+];
 const warm: Rgb[] = [[72, 74, 82], [130, 82, 62], [220, 110, 28], [245, 160, 35], [210, 35, 25]];
 
 function makeLut(stops: Rgb[]): Uint8Array {
@@ -19,7 +28,7 @@ function makeLut(stops: Rgb[]): Uint8Array {
 
 export const LUTS: Record<ColorMapName, Uint8Array> = {
   diverging: makeLut(diverging),
-  sequential: makeLut(infernoish),
+  sequential: makeLut(turbo),
   warm: makeLut(warm),
 };
 

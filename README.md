@@ -58,3 +58,7 @@ cd solver-wasm && cargo test --release   # нативные численные �
 ## Источники данных
 
 Анатомическая модель построена на основе [ICBM-NY / New York Head](https://www.parralab.org/nyhead/) (Huang et al., permissive license); подкорковые структуры — по атласам Harvard-Oxford и AAL. Проводимости тканей и их источники перечислены в [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
+
+## Благодарности
+
+Отдельное спасибо [@angrrydaleck](http://t.me/angrrydaleck) — за первый тест симулятора, критический взгляд и исследовательский скилл.

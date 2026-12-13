@@ -31,3 +31,4 @@ StimSim считает, как при заданном электродном м
 - Анатомия: **New York Head (ICBM-NY)** — Huang Y., Parra L.C., Haufe S. *The New York Head — A precise standardized volume conductor model for EEG source localization and tES targeting.* NeuroImage, 2016. doi:10.1016/j.neuroimage.2015.12.019. Данные распространяются свободно с указанием авторства ([parralab.org/nyhead](https://www.parralab.org/nyhead/)).
 - Разметка структур: атлас Harvard–Oxford (кора и подкорка), AAL (мозжечок).
 - Лицензия StimSim: Apache 2.0.
+- Отдельное спасибо [@angrrydaleck](http://t.me/angrrydaleck) — за первый тест симулятора, критический взгляд и исследовательский скилл.
