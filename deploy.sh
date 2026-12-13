@@ -9,6 +9,7 @@ TARGET="${STIMSIM_DEPLOY_PATH:-/var/www/html/stimsim/}"
 BASE="${STIMSIM_DEPLOY_BASE:-/stimsim/}"
 
 cd "$ROOT/web"
+node scripts/gen-version.mjs
 npm run typecheck
 npx vitest run
 npx vite build --base="$BASE"
