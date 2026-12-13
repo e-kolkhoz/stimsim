@@ -46,9 +46,12 @@ export function RoiTable() {
     }
     const base = model.manifest.rois.map((r) => {
       const o = r.id * 5;
-      const q = (x: number) => x * scale * conv;
+      const useEAsJ = display.quantity === 'J' && r.key === 'pituitary' && !!result.roiStatsE;
+      const src = useEAsJ ? result.roiStatsE! : raw;
+      const factor = useEAsJ ? gmSigma : 1;
+      const q = (x: number) => x * scale * conv * factor;
       const c = cortical.get(r.id);
-      return { key: r.key, name: r.name_ru, id: r.id, group: r.group, mean: q(raw[o + 1] || 0), p95: q(raw[o + 2] || 0), p99: q(raw[o + 3] || 0), max: q(raw[o + 4] || 0), pct: 0, enMean: c?.mean, anodic: c?.anodic };
+      return { key: r.key, name: r.name_ru, id: r.id, group: r.group, mean: q(src[o + 1] || 0), p95: q(src[o + 2] || 0), p99: q(src[o + 3] || 0), max: q(src[o + 4] || 0), pct: 0, enMean: c?.mean, anodic: c?.anodic };
     });
     const target = base.find((r) => r.key === targetRoi) ?? base[0];
     for (const r of base) r.pct = target?.mean ? 100 * r.mean / target.mean : 0;
@@ -60,7 +63,7 @@ export function RoiTable() {
   const fmt = (x: number) => Number(x.toPrecision(3)).toString();
   const head = (key: keyof Row, label: string) => <th onClick={() => setSortKey(key)}>{label}{sortKey === key ? ' ↓' : ''}</th>;
   return (
-    <section className="roitable card">
+    <section className={`roitable card ${open ? 'open' : ''}`}>
       <h3 onClick={() => set({ roiTableOpen: !open })}>Структуры {open ? '▾' : '▸'}</h3>
       {open && (
         <>
@@ -71,7 +74,7 @@ export function RoiTable() {
             <thead><tr><th>структура</th>{head('mean','mean')}{head('p95','p95')}{head('p99','p99')}{head('max','max')}{head('pct','% цел.')}<th title="E_n усреднена по всей извилине: гребни и стенки борозд частично компенсируются; смотри также |E| и долю анодного направления">{display.quantity === 'J' ? 'J_n' : 'E_n'} mean</th><th>% анод.</th></tr></thead>
             <tbody>{sorted.map((r) => (
               <tr key={r.key} onClick={() => set({ roiVisible: { ...roiVisible, [r.key]: true } })}>
-                <td>{r.name}</td><td>{fmt(r.mean)}</td><td>{fmt(r.p95)}</td><td>{fmt(r.p99)}</td><td>{fmt(r.max)}</td><td>{r.pct.toFixed(0)}%</td>
+                <td title={r.key === 'pituitary' ? 'В 6-тканевой модели область турецкого седла размечена как ликвор; J оценён через проводимость серого вещества' : undefined}>{r.name}</td><td>{fmt(r.mean)}</td><td>{fmt(r.p95)}</td><td>{fmt(r.p99)}</td><td>{fmt(r.max)}</td><td>{r.pct.toFixed(0)}%</td>
                 <td>{display.component === 'ac' ? '—' : (r.enMean === undefined ? '—' : fmt(r.enMean))}</td><td>{display.component === 'ac' ? '—' : (r.anodic === undefined ? '—' : `${r.anodic.toFixed(0)}%`)}</td>
               </tr>))}</tbody>
           </table></div>

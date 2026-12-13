@@ -42,6 +42,7 @@ export function sampleScalars(
   montage: MontageSpec,
   display: Display,
   tissues: readonly { id: number; sigma: number }[],
+  forceSigma?: number,
 ): Float32Array {
   const m = signalMetrics(montage);
   const out = new Float32Array(samples.length / stride);
@@ -55,10 +56,11 @@ export function sampleScalars(
       if (display.quantity === 'E') v = en;
       else {
         const tissue = Math.round(samples[i * stride]);
-        const sigma = tissues.find((t) => t.id === tissue)?.sigma ?? 1;
+        const sigma = forceSigma ?? tissues.find((t) => t.id === tissue)?.sigma ?? 1;
         v = en * sigma;
       }
-    } else v = display.quantity === 'E' ? e : j;
+    } else if (display.quantity === 'E') v = e;
+    else v = forceSigma !== undefined ? e * forceSigma : j;
     const scale = display.component === 'ac' ? m.scaleAc[display.acMetric] : display.component === 'dc_signed' ? m.scaleDc : Math.abs(m.scaleDc);
     out[i] = v * scale * jconv;
   }

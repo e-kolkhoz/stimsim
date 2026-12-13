@@ -4,7 +4,7 @@ import { initApp, runSolve } from './ui/controller';
 import { encodeShare } from './core/share';
 import { LeftPanel, RightPanel } from './ui/Panels';
 import { RoiTable } from './ui/RoiTable';
-import { Modals } from './Modals';
+import { Modals, type DocPage } from './Modals';
 import { useStore } from './ui/store';
 import { ColorBar } from './viz/ColorBar';
 import { Scene } from './viz/Scene';
@@ -17,6 +17,8 @@ const VIEWS: Record<string, [number, number, number]> = {
   'сверху': [0, -30, 300],
 };
 
+type MobileDrawer = 'none' | 'left' | 'right';
+
 export default function App() {
   const model = useStore((s) => s.model);
   const status = useStore((s) => s.status);
@@ -26,6 +28,8 @@ export default function App() {
   const montage = useStore((s) => s.montage);
   const auto = useStore((s) => s.autoSolve);
   const [view, setView] = useState<[number, number, number] | null>(null);
+  const [docPage, setDocPage] = useState<DocPage>('');
+  const [mobileDrawer, setMobileDrawer] = useState<MobileDrawer>('none');
   const timer = useRef<number>();
   useEffect(() => { initApp().catch((e) => useStore.getState().set({ status: 'ошибка', error: String(e) })); }, []);
   const display = useStore((s) => s.display);
@@ -46,28 +50,49 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [montageJson, displayJson, model, montage, display]);
   const setV = useCallback((name: string) => setView(VIEWS[name]), []);
+  const toggleDrawer = (side: Exclude<MobileDrawer, 'none'>) => {
+    setMobileDrawer((cur) => cur === side ? 'none' : side);
+  };
   return (
     <div className="app">
-      <LeftPanel />
-      <Modals />
+      <div className={`paneldrawer left ${mobileDrawer === 'left' ? 'open' : ''}`}>
+        <button className="drawerclose" aria-label="Закрыть панель" onClick={() => setMobileDrawer('none')}>×</button>
+        <LeftPanel />
+      </div>
+      <Modals page={docPage} onClose={() => setDocPage('')} />
       <main className="viewport">
-        {!model ? <div className="loading">{status || 'загрузка…'}</div> : <Scene view={view} />}
-        <div className="viewbuttons">
-          {Object.keys(VIEWS).map((n) => <button key={n} onClick={() => setV(n)}>{n}</button>)}
+        <div className="canvas-wrap">
+          {!model ? <div className="loading">{status || 'загрузка…'}</div> : <Scene view={view} />}
+          <div className="topbar">
+            <div className="topbar-group topbar-actions">
+              <button className="mobileonly" onClick={() => toggleDrawer('left')}>Монтаж</button>
+              <button className="mobileonly" onClick={() => toggleDrawer('right')}>Вид</button>
+              <button onClick={() => setDocPage('about')}>О модели</button>
+              <button onClick={() => setDocPage('method')}>Методология</button>
+              <a className="btnlink" href="https://github.com/e-kolkhoz/stimsim" target="_blank" rel="noopener noreferrer">GitHub</a>
+            </div>
+            <div className="topbar-group viewbuttons">
+              {Object.keys(VIEWS).map((n) => <button key={n} onClick={() => setV(n)}>{n}</button>)}
+            </div>
+          </div>
+          <RoiTable />
+          <ColorBar />
+          <div className="statusbar">
+            {status}{error ? ` · ${error}` : ''}{stats ? ` · ${stats.iterations} итер · невязка ${stats.residual.toExponential(2)} · solve ${stats.solveMs.toFixed(0)} мс · init ${stats.initMs.toFixed(0)} мс` : ''}
+          </div>
         </div>
-        <RoiTable />
-        <ColorBar />
-        <div className="statusbar">
-          {status}{error ? ` · ${error}` : ''}{stats ? ` · ${stats.iterations} итер · невязка ${stats.residual.toExponential(2)} · solve ${stats.solveMs.toFixed(0)} мс · init ${stats.initMs.toFixed(0)} мс` : ''}
-        </div>
-        <div className="disclaimerline">Инструмент для генерации гипотез, не медицинское изделие. Абсолютные значения — оценка с погрешностью в разы.</div>
-      <footer>
+        <footer>
           stimsim {APP_VERSION}{import.meta.env.DEV ? '-dev' : ''}
           {import.meta.env.DEV && <span className="devtag">dev</span>}
           {' '}· model {model?.manifest.model_version ?? '—'} · solver {solverVersion} · {GIT_SHA} · {BUILD_DATE}
+          {' '}· <a href="https://github.com/e-kolkhoz/stimsim" target="_blank" rel="noopener noreferrer">GitHub</a>
         </footer>
       </main>
-      <RightPanel />
+      <div className={`paneldrawer right ${mobileDrawer === 'right' ? 'open' : ''}`}>
+        <button className="drawerclose" aria-label="Закрыть панель" onClick={() => setMobileDrawer('none')}>×</button>
+        <RightPanel />
+      </div>
+      {mobileDrawer !== 'none' && <div className="drawerback" onClick={() => setMobileDrawer('none')} />}
     </div>
   );
 }

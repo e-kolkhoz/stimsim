@@ -66,11 +66,14 @@ ROI_TABLE = [
     (24, "accumbens_R", "Прилежащее ядро правое", "subcortical", "Harvard-Oxford subcortical", "R", "#f49ac1"),
     (25, "brainstem", "Ствол мозга", "subcortical", "Harvard-Oxford subcortical", "", "#ffffff"),
     (26, "cerebellum", "Мозжечок", "subcortical", "AAL3", "", "#ff9f1c"),
+    (27, "hypothalamus", "Гипоталамус", "subcortical", "FSL OMM-1", "", "#f56a9a"),
+    (28, "pituitary", "Гипофиз", "subcortical", "FSL OMM-1 (турецкое седло)", "", "#ff7eb6"),
+    (29, "corpus_callosum", "Мозолистое тело", "subcortical", "Talairach ∩ WM", "", "#e6de9c"),
 ]
 ROI_BY_KEY = {x[1]: x[0] for x in ROI_TABLE}
 ROI_META = {x[0]: {"key": x[1], "name_ru": x[2], "group": x[3], "source": x[4], "hemisphere": x[5], "color": x[6]} for x in ROI_TABLE}
 CORTICAL_IDS = set(range(1, 11))
-SUBCORTICAL_IDS = set(range(11, 27))
+SUBCORTICAL_IDS = set(range(11, 30))
 
 
 def log(msg):
@@ -479,8 +482,29 @@ def stage_roi_volume(labels, affine, res, force=False):
         roi_vol[np.isin(aa, list(cereb_vals))] = ROI_BY_KEY["cerebellum"]
     else:
         aal_info = "missing"
+    # Три дополнительные структуры пишем только в незанятые воксели, чтобы не
+    # менять ни один из 26 исходных ROI.
+    hypo = nib.load(ATLAS / "omm1/Hypothalamus_OMM-1_1mm_01.nii.gz")
+    hypo_r = resample_to_img(hypo, target, interpolation="nearest", force_resample=True)
+    hd = np.asanyarray(hypo_r.dataobj)
+    roi_vol[(hd > 0.5) & (roi_vol == 0)] = ROI_BY_KEY["hypothalamus"]
+    pit = nib.load(ATLAS / "omm1/PituitaryGland_OMM-1_1mm_01.nii.gz")
+    pit_r = resample_to_img(pit, target, interpolation="nearest", force_resample=True)
+    pd = np.asanyarray(pit_r.dataobj)
+    roi_vol[(pd > 0.5) & (roi_vol == 0)] = ROI_BY_KEY["pituitary"]
+    tal_info = "ok"
+    try:
+        from nilearn import datasets
+        tal = datasets.fetch_atlas_talairach(level_name="ba")
+        tal_img = tal.maps
+        tal_r = resample_to_img(tal_img, target, interpolation="nearest", force_resample=True)
+        td = np.rint(np.asanyarray(tal_r.dataobj)).astype(np.int16)
+        roi_vol[(td == 39) & (labels == 5) & (roi_vol == 0)] = ROI_BY_KEY["corpus_callosum"]
+    except Exception as e:
+        tal_info = f"missing: {e}"
+        log(f"roi: Talairach недоступен, мозолистое тело пропущено: {e}")
     counts = {ROI_META[i]["key"]: int(np.count_nonzero(roi_vol == i)) for i in sorted(ROI_META)}
-    info = {"counts_vox": counts, "aal": aal_info}
+    info = {"counts_vox": counts, "aal": aal_info, "talairach": tal_info}
     np.savez(path, roi_vol=roi_vol, info_json=json.dumps(info))
     log(f"roi: готов volume, mem={mem_gb():.1f} ГБ")
     return roi_vol, info
@@ -507,7 +531,8 @@ def assign_tet_roi(points, tets, tet_tissue, roi_vol, affine):
     is_sub = np.isin(vals, list(SUBCORTICAL_IDS))
     out[(tet_tissue == 4) & is_cort] = vals[(tet_tissue == 4) & is_cort]
     gmwm = (tet_tissue == 4) | (tet_tissue == 5)
-    out[(out == 0) & gmwm & is_sub] = vals[(out == 0) & gmwm & is_sub]
+    sub_tissue = gmwm | ((vals == ROI_BY_KEY["pituitary"]) & (tet_tissue == 3))
+    out[(out == 0) & sub_tissue & is_sub] = vals[(out == 0) & sub_tissue & is_sub]
     return out, cent
 
 
@@ -587,9 +612,12 @@ def stage_surfaces(labels, affine, roi_vol, res, force=False):
         if not np.any(mask):
             log(f"roi surf {key}: пусто")
             continue
-        sm = ndi.gaussian_filter(mask, sigma=1.0)
+        small = int(mask.sum()) < 1000
+        sigma = 0.6 if small else 1.0
+        level = 0.35 if small else 0.5
+        sm = ndi.gaussian_filter(mask, sigma=sigma)
         try:
-            vv, ff, _, _ = marching_cubes(sm, level=0.5, spacing=(res, res, res))
+            vv, ff, _, _ = marching_cubes(sm, level=level, spacing=(res, res, res))
         except Exception as e:
             log(f"roi surf {key}: marching_cubes не удался: {e}")
             continue
@@ -597,6 +625,7 @@ def stage_surfaces(labels, affine, roi_vol, res, force=False):
         vv, ff = simplify_mesh(vv.astype(np.float32), ff.astype(np.uint32), 4000)
         arrays[f"roi_surf_{key}_verts"] = vv.astype(np.float32)
         arrays[f"roi_surf_{key}_tris"] = ff.astype(np.uint32)
+        log(f"roi surf {key}: vox={int(mask.sum())}, verts={len(vv)}, faces={len(ff)}")
     arrays["surface_info_json"] = np.frombuffer(json.dumps({"cortex_normal_check": {"plus_outer": int(out_good), "minus_gmwm": int(in_good), "reversed": bool(reverse)}}).encode(), dtype=np.uint8)
     np.savez(path, **arrays)
     log(f"surfaces: cortex={len(vc)} вершин, ROI surfaces готовы, mem={mem_gb():.1f} ГБ")

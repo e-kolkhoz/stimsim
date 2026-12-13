@@ -33,6 +33,7 @@ interface AppState {
   autoSolve: boolean;
   planeData: Record<string, Float32Array>;
   roiVisible: Record<string, boolean>;
+  cortexVisible: { left: boolean; right: boolean };
   roiTableOpen: boolean;
   targetRoi: string;
   setMontage: (m: MontageSpec) => void;
@@ -83,7 +84,8 @@ export const useStore = create<AppState>((set) => ({
   autoSolve: true,
   planeData: {},
   roiVisible: {},
-  roiTableOpen: true,
+  cortexVisible: { left: true, right: true },
+  roiTableOpen: typeof window === 'undefined' || window.innerWidth > 960,
   targetRoi: 'dlpfc_L',
   setMontage: (montage) => set({ montage }),
   setDisplay: (d) => set((s) => ({ display: { ...s.display, ...d } })),

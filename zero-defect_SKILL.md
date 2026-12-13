@@ -9,7 +9,7 @@ argument-hint: "[task or area]"
 
 ## MANDATORY PREPARATION
 
-Invoke /agent-workflow — it contains workflow principles, anti-patterns, and the **Context Gathering Protocol**. Follow the protocol before proceeding — if no workflow context exists yet, you MUST run /teach-maestro first.
+Read `AGENTS.md` (build/test commands, physics invariants, and repo conventions) and `SRS.md` (specification) before proceeding. For numerical, physics, or model changes, also read `docs/METHODOLOGY.md`.
 
 ---
 
@@ -71,7 +71,11 @@ If you catch yourself about to violate a rule, stop and correct course before re
 
 ### Recommended Next Step
 
-After the critical work is done, run `/evaluate` to review the output quality, or `/refine` for a final polish pass.
+After the critical work is done, run the project verification gates:
+
+- Solver & golden ROI checks: `cd solver-wasm && cargo test --release && cargo run --release --example golden -- check`
+- Web checks: `cd web && npm run typecheck && npm run lint && npm test -- --run && npm run build`
+- Visual / physics review: inspect actual browser screenshots directly (do not rely only on scalar correlation metrics) and cross-check against independent references (SciPy / NYHead lead field / SimNIBS) whenever physics or mesh data changes.
 
 **NEVER**:
 

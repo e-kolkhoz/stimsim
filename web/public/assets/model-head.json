@@ -4,7 +4,7 @@
   "source": "New York Head / ICBM-NY: Huang, Parra, Haufe (2016), NeuroImage, doi:10.1016/j.neuroimage.2015.12.019; https://parralab.org/nyhead",
   "license": "NYHead license (permissive, attribution required); ROI atlases Harvard-Oxford и AAL — см. их лицензии",
   "mesh": "head-v1.0.bin",
-  "sha256": "231c8512e3d5389a3e224165bb1bd1e2997e944d4cb861258984854015e57fe0",
+  "sha256": "986e3649c045be3c6eb4cab37dc63f0efc0fc8a840f6f839f09eba1007e01dd6",
   "n_nodes": 169786,
   "n_tets": 952028,
   "tissues": [
@@ -3790,9 +3790,36 @@
       "source": "AAL3",
       "hemisphere": "",
       "color": "#ff9f1c"
+    },
+    {
+      "id": 27,
+      "key": "hypothalamus",
+      "name_ru": "Гипоталамус",
+      "group": "subcortical",
+      "source": "FSL OMM-1",
+      "hemisphere": "",
+      "color": "#f56a9a"
+    },
+    {
+      "id": 28,
+      "key": "pituitary",
+      "name_ru": "Гипофиз",
+      "group": "subcortical",
+      "source": "FSL OMM-1 (турецкое седло)",
+      "hemisphere": "",
+      "color": "#ff7eb6"
+    },
+    {
+      "id": 29,
+      "key": "corpus_callosum",
+      "name_ru": "Мозолистое тело",
+      "group": "subcortical",
+      "source": "Talairach ∩ WM",
+      "hemisphere": "",
+      "color": "#e6de9c"
     }
   ],
-  "created_by": "build_head_model.py 1.0 git:e68eb38",
+  "created_by": "build_head_model.py 1.0 git:c5281a9",
   "notes_ru": [
     "Сегментация NYHead даунсэмплирована до 1 мм большинством голосов.",
     "Воздушные полости не мешируются: это отверстия с условием Неймана, физически эквивалентные изолятору.",

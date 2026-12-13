@@ -174,6 +174,7 @@ export function RightPanel() {
   const probe = useStore((s) => s.probe);
   const model = useStore((s) => s.model);
   const roiVisible = useStore((s) => s.roiVisible);
+  const cortexVisible = useStore((s) => s.cortexVisible);
   const set = useStore((s) => s.set);
   const tissue = probe && model?.manifest.tissues.find((t) => t.id === Math.round(probe.tissueId));
   return (
@@ -230,7 +231,15 @@ export function RightPanel() {
       </section>
       {model && model.manifest.rois.length > 0 && (
         <section className="card">
-          <h3>Подкорка</h3>
+          <h3>Структуры в 3D</h3>
+          <label className="check">
+            <input type="checkbox" checked={cortexVisible.left} onChange={(x) => set({ cortexVisible: { ...cortexVisible, left: x.target.checked } })} />
+            Левое полушарие
+          </label>
+          <label className="check">
+            <input type="checkbox" checked={cortexVisible.right} onChange={(x) => set({ cortexVisible: { ...cortexVisible, right: x.target.checked } })} />
+            Правое полушарие
+          </label>
           {model.manifest.rois.filter((r) => r.group === 'subcortical').map((r) => (
             <label key={r.key} className="check">
               <input type="checkbox" checked={roiVisible[r.key] ?? false} onChange={(x) => set({ roiVisible: { ...roiVisible, [r.key]: x.target.checked } })} />

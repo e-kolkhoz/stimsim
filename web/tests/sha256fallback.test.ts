@@ -21,7 +21,8 @@ describe('sha256Hex фолбэк без crypto.subtle', () => {
     try {
       const buf = readFileSync('public/assets/head-v1.0.bin');
       const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
-      expect(await sha256Hex(ab)).toBe('231c8512e3d5389a3e224165bb1bd1e2997e944d4cb861258984854015e57fe0');
+      const manifest = JSON.parse(readFileSync('public/assets/model-head.json', 'utf8'));
+      expect(await sha256Hex(ab)).toBe(manifest.sha256);
     } finally {
       globalThis.crypto = saved;
     }

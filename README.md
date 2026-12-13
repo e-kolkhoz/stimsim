@@ -59,6 +59,29 @@ cd solver-wasm && cargo test --release   # нативные численные �
 
 Анатомическая модель построена на основе [ICBM-NY / New York Head](https://www.parralab.org/nyhead/) (Huang et al., permissive license); подкорковые структуры — по атласам Harvard-Oxford и AAL. Проводимости тканей и их источники перечислены в [docs/METHODOLOGY.md](docs/METHODOLOGY.md).
 
+## Поддержка проекта
+
+Проект живёт в формате **open hardware + open code**,
+но развивается не на энтузиазме вселенной, а на моём времени.
+
+Если тебе нравится такой формат — [https://boosty.to/e-kolkhoz](https://boosty.to/e-kolkhoz)
+
+Подписка = доступ к новым схемам, платам, прошивкам, экспериментам и честным разборам, что сработало, а что нет. На Boosty я публикую смежные темы с той же полянки: биокек, разборы публикаций, лонгриды на экзотические темы, DIY и прочие штуки, которые в какой-то степени нас всех интересуют.
+
+## Где я обитаю
+
+Канал про развитие проекта, новые итерации и общий биокек:
+[https://t.me/e_kolkhoz](https://t.me/e_kolkhoz)
+
+Чат канала:
+[https://t.me/openlab_chat](https://t.me/openlab_chat)
+
+Личка для вопросов по сборке, идеям:
+[https://t.me/ekolkhoz](https://t.me/ekolkhoz)
+
+[![Boosty](https://img.shields.io/badge/boosty-support-orange)](https://boosty.to/e-kolkhoz)
+[![Telegram](https://img.shields.io/badge/telegram-channel-blue)](https://t.me/e_kolkhoz)
+
 ## Благодарности
 
 Отдельное спасибо [@angrrydaleck](http://t.me/angrrydaleck) — за первый тест симулятора, критический взгляд и исследовательский скилл.

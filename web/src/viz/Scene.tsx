@@ -59,13 +59,14 @@ function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint
     probeAt(e.point.x, e.point.y, e.point.z);
   };
   return (
-    <mesh geometry={geometry} onClick={click} visible={opacity > 0}>
+    <mesh geometry={geometry} onClick={click} visible={opacity > 0} renderOrder={opacity < 0.99 ? 10 : 0} frustumCulled={false}>
       <meshStandardMaterial
         key={colored ? 'colored' : 'plain'}
         color={colored ? '#ffffff' : color}
         vertexColors={!!colored}
         transparent={opacity < 1}
         opacity={opacity}
+        depthWrite={opacity >= 0.99}
         roughness={0.72}
         metalness={0.02}
         clippingPlanes={clipping}
@@ -240,8 +241,8 @@ function smoothByOneRing(values: Float32Array, tris: Uint32Array, nverts: number
   return out;
 }
 
-function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fallbackColor, onProbe }: {
-  verts: Float32Array; tris: Uint32Array; refNormals?: Float32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; onProbe: boolean;
+function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fallbackColor, onProbe, renderOrder, visible = true, forcedScale, forceSigma }: {
+  verts: Float32Array; tris: Uint32Array; refNormals?: Float32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; onProbe: boolean; renderOrder?: number; visible?: boolean; forcedScale?: number; forceSigma?: number;
 }) {
   const clipping = useClippingPlanes();
   const geometry = useMemo(() => surfaceGeometry(verts.slice(), tris.slice(), refNormals), [verts, tris, refNormals]);
@@ -251,9 +252,9 @@ function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fal
   useEffect(() => {
     if (!samples) return;
     const tissues = useStore.getState().model?.manifest.tissues ?? [];
-    let scalar = sampleScalars(samples, stride, montage, display, tissues);
+    let scalar = sampleScalars(samples, stride, montage, display, tissues, forceSigma);
     if (stride === 5 && display.smoothCortex) scalar = smoothByOneRing(scalar, tris, scalar.length);
-    const scale = displayScale(scalar, display);
+    const scale = forcedScale ?? displayScale(scalar, display);
     const cmap = colorMapFor(display.component);
     const arr = new Float32Array(scalar.length * 3);
     for (let i = 0; i < scalar.length; i++) {
@@ -263,15 +264,16 @@ function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fal
     }
     geometry.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     geometry.attributes.color.needsUpdate = true;
-  }, [geometry, samples, stride, montage, display, tris]);
+  }, [geometry, samples, stride, montage, display, tris, forcedScale, forceSigma]);
   const click = (e: ThreeEvent<MouseEvent>) => {
     if (!onProbe) return;
     e.stopPropagation();
     probeAt(e.point.x, e.point.y, e.point.z);
   };
+  const order = renderOrder ?? (opacity < 0.99 ? 5 : 0);
   return (
-    <mesh geometry={geometry} onClick={click} visible={opacity > 0}>
-      <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} roughness={0.68} metalness={0.02} clippingPlanes={clipping} side={THREE.DoubleSide} />
+    <mesh geometry={geometry} onClick={click} visible={visible && opacity > 0} renderOrder={order} frustumCulled={false}>
+      <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 0.99} roughness={0.68} metalness={0.02} clippingPlanes={clipping} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -279,17 +281,40 @@ function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fal
 function CortexAndRoi() {
   const model = useStore((s) => s.model);
   const result = useStore((s) => s.result);
+  const montage = useStore((s) => s.montage);
   const display = useStore((s) => s.display);
   const roiVisible = useStore((s) => s.roiVisible);
-  if (!model?.cortexVerts || !model.cortexTris) return null;
+  const cortexVisible = useStore((s) => s.cortexVisible);
+  const cortexSplit = useMemo(() => {
+    const verts = model?.cortexVertsRaw ?? model?.cortexVerts;
+    if (!verts || !model?.cortexTris) return null;
+    const left: number[] = [];
+    const right: number[] = [];
+    for (let t = 0; t < model.cortexTris.length; t += 3) {
+      const a = model.cortexTris[t], b = model.cortexTris[t + 1], c = model.cortexTris[t + 2];
+      const x = (verts[a * 3] + verts[b * 3] + verts[c * 3]) / 3;
+      (x < 0 ? left : right).push(a, b, c);
+    }
+    return { leftTris: new Uint32Array(left), rightTris: new Uint32Array(right) };
+  }, [model]);
+  const cortexScale = useMemo(() => {
+    if (!model?.manifest.tissues || !result.cortexSamples) return undefined;
+    const scalar = sampleScalars(result.cortexSamples, 5, montage, display, model.manifest.tissues);
+    return displayScale(scalar, display);
+  }, [model, result.cortexSamples, montage, display]);
+  if (!model?.cortexVerts || !model.cortexTris || !cortexSplit) return null;
+  const verts = model.cortexVertsRaw ?? model.cortexVerts;
+  const gmSigma = model.manifest.tissues.find((t) => t.name === 'gm')?.sigma ?? 0.276;
+  const wmSigma = model.manifest.tissues.find((t) => t.name === 'wm')?.sigma ?? 0.126;
   return (
     <>
-      <SampledSurface verts={model.cortexVertsRaw ?? model.cortexVerts} tris={model.cortexTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" onProbe />
+      <SampledSurface verts={verts} tris={cortexSplit.leftTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" forcedScale={cortexScale} onProbe visible={cortexVisible.left} />
+      <SampledSurface verts={verts} tris={cortexSplit.rightTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" forcedScale={cortexScale} onProbe visible={cortexVisible.right} />
       {Object.entries(model.roiSurfaces).map(([key, surf]) => {
         const roi = model.manifest.rois.find((r) => r.key === key);
         const visible = roiVisible[key] ?? false;
         if (!visible || !surf.verts.length || !surf.tris.length) return null;
-        return <SampledSurface key={key} verts={surf.verts} tris={surf.tris} samples={result.roiSamples?.[key]} stride={4} opacity={0.88} fallbackColor={roi?.color ?? '#8fd0ff'} onProbe />;
+        return <SampledSurface key={key} verts={surf.verts} tris={surf.tris} samples={result.roiSamples?.[key]} stride={4} opacity={1} renderOrder={1} fallbackColor={roi?.color ?? '#8fd0ff'} forcedScale={cortexScale} forceSigma={key === 'corpus_callosum' ? wmSigma : gmSigma} onProbe />;
       })}
     </>
   );
