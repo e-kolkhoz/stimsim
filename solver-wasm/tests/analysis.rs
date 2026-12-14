@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use stimsim_solver::analysis::{
-    extract_tissue_surface, node_values_in_tissue, roi_point_tets, sample_plane_in_mesh, sample_point_in_mesh,
-    sample_points_in_mesh, sample_points_in_tissue, sample_tets, select_electrode_faces, select_electrode_faces_weighted,
+    extract_tissue_surface, node_values_in_tissue, prepare_tissue_points, roi_point_tets, sample_plane_in_mesh, sample_point_in_mesh,
+    sample_points_in_mesh, sample_points_in_tissue, sample_prepared_tissue_points, sample_tets, select_electrode_faces, select_electrode_faces_weighted,
     surface_normal_component, ElectrodeSelectionSpec, SpatialGrid, NO_TET,
 };
 use stimsim_solver::binio::StimsimBin;
@@ -115,6 +115,39 @@ fn test_roi_point_tets_and_sample_tets() {
     assert!((samples[2] - em).abs() / em < 1e-6, "sample |E| {} vs {em}", samples[2]);
     assert!((samples[3] - (mesh.tet_sigma[ti] as f32) * em).abs() / ((mesh.tet_sigma[ti] as f32) * em) < 1e-6);
     assert!(samples[4..8].iter().all(|x| x.is_nan()));
+}
+
+
+#[test]
+fn test_prepared_tissue_points_match_direct() {
+    let mesh = load();
+    let (_, _, sol) = test_solution(&mesh);
+    let surf = extract_tissue_surface(&mesh, 1);
+    let mut xyz = Vec::new();
+    let mut normals = Vec::new();
+    for f in surf.iter().take(12) {
+        let mut c = [0.0; 3];
+        for &vi in &f.nodes {
+            for k in 0..3 { c[k] += mesh.nodes[vi as usize][k] / 3.0; }
+        }
+        let l = (c[0] * c[0] + c[1] * c[1] + c[2] * c[2]).sqrt();
+        let n = [c[0] / l, c[1] / l, c[2] / l];
+        for k in 0..3 {
+            xyz.push(c[k] + 0.3 * n[k]);
+            normals.push(n[k]);
+        }
+    }
+    xyz.extend_from_slice(&[500.0, 500.0, 500.0]);
+    normals.extend_from_slice(&[0.0, 0.0, 1.0]);
+    let grid = SpatialGrid::new(&mesh);
+    let offsets = [1.0, 0.5, 1.5, 2.0, 3.0];
+    let direct = sample_points_in_tissue(&mesh, &grid, &sol, &xyz, &normals, 1, &offsets, 4.0);
+    let prepared = prepare_tissue_points(&mesh, &grid, &xyz, &normals, 1, &offsets, 4.0);
+    let fast = sample_prepared_tissue_points(&mesh, &sol, &prepared);
+    assert_eq!(direct.len(), fast.len());
+    for (a, b) in direct.iter().zip(fast.iter()) {
+        assert_eq!(a.to_bits(), b.to_bits());
+    }
 }
 
 #[test]

@@ -1,9 +1,9 @@
 {
-  "model_version": "1.0",
+  "model_version": "1.1",
   "name": "Анатомическая модель головы ICBM-NY с синтетическими плечами",
   "source": "New York Head / ICBM-NY: Huang, Parra, Haufe (2016), NeuroImage, doi:10.1016/j.neuroimage.2015.12.019; https://parralab.org/nyhead",
   "license": "NYHead license (permissive, attribution required); ROI atlases Harvard-Oxford и AAL — см. их лицензии",
-  "mesh": "head-v1.0.bin",
+  "mesh": "head-v1.1.bin",
   "sha256": "986e3649c045be3c6eb4cab37dc63f0efc0fc8a840f6f839f09eba1007e01dd6",
   "n_nodes": 169786,
   "n_tets": 952028,

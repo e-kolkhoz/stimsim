@@ -1,9 +1,9 @@
 import { loadModel } from '../core/model';
 import { decodeShare } from '../core/share';
 import { CONTACT_Z } from '../core/montage';
-import { signalMetrics } from '../core/signal';
 import type { ElectrodeSpec, MeshBundle } from '../core/types';
 import { SolverClient } from '../solver/solverClient';
+import { nearestScalpLandmarks, type ProbeTarget } from './probe';
 import { updateBBox, useStore } from './store';
 
 let solveSeq = 0;
@@ -140,6 +140,7 @@ export async function runSolve() {
         solvedKey: key,
       },
       planeData: {},
+      probe: undefined,
       status: 'готово',
       busySince: undefined,
     });
@@ -163,40 +164,55 @@ export async function requestPlane(axis: 'x' | 'y' | 'z') {
   }
 }
 
-export async function probeAt(x: number, y: number, z: number) {
+export async function probeAt(x: number, y: number, z: number, target?: ProbeTarget) {
   const s = useStore.getState();
-  if (!s.client || !s.result.nodeValues) return;
+  if (!s.client || !s.model || (!s.result.cortexSamples && !s.result.nodeValues)) return;
+  const nearestLandmarks = nearestScalpLandmarks([x, y, z], s.model.manifest.landmarks);
+  const gmSigma = s.model.manifest.tissues.find((t) => t.role === 'gm')?.sigma ?? 0.275;
+  const wmSigma = s.model.manifest.tissues.find((t) => t.name === 'wm')?.sigma ?? 0.126;
+
+  if (target?.kind === 'cortex' && s.result.cortexSamples) {
+    const arr = s.result.cortexSamples;
+    const o = target.vertexIndex * 5;
+    const tissueId = arr[o];
+    const eMag1mA = arr[o + 2];
+    const jMag1mA = arr[o + 3];
+    const eN = arr[o + 4];
+    if (!Number.isFinite(tissueId)) return;
+    const rid = s.model.cortexRoi?.[target.vertexIndex] ?? 0;
+    const zoneName = rid ? s.model.manifest.rois.find((r) => r.id === rid)?.name_ru : undefined;
+    const targetName = target.hemisphere === 'L' ? 'Левое полушарие' : 'Правое полушарие';
+    const eN1mA = Number.isFinite(eN) ? eN : undefined;
+    const jN1mA = eN1mA !== undefined ? eN1mA * gmSigma : undefined;
+    s.set({ probe: { point: [x, y, z], tissueId, targetName, zoneName, nearestLandmarks, eMag1mA, jMag1mA, eN1mA, jN1mA } });
+    return;
+  }
+
+  if (target?.kind === 'roi' && s.result.roiSamples?.[target.roiKey]) {
+    const arr = s.result.roiSamples[target.roiKey];
+    const o = target.vertexIndex * 4;
+    const tissueId = arr[o];
+    const eMag1mA = arr[o + 2];
+    if (!Number.isFinite(tissueId)) return;
+    const sigma = target.roiKey === 'corpus_callosum' ? wmSigma : gmSigma;
+    const jMag1mA = eMag1mA * sigma;
+    const roi = s.model.manifest.rois.find((r) => r.key === target.roiKey);
+    s.set({ probe: { point: [x, y, z], tissueId, targetName: roi?.name_ru ?? target.roiKey, nearestLandmarks, eMag1mA, jMag1mA } });
+    return;
+  }
+
   let r;
   try {
     r = await s.client.samplePoint(x, y, z);
   } catch {
     return;
   }
-  const sig = signalMetrics(s.montage);
-  const scale = s.display.component === 'ac'
-    ? sig.scaleAc[s.display.acMetric]
-    : (s.display.component === 'dc_signed' ? sig.scaleDc : Math.abs(sig.scaleDc));
-  if (Number.isFinite(r.phi)) {
-    r.phi *= scale;
-    r.eMag *= Math.abs(scale);
-    r.jMag *= Math.abs(scale);
-    r.e = [r.e[0] * scale, r.e[1] * scale, r.e[2] * scale];
-  }
-  let eN: number | undefined;
-  const en = s.result.surfaceEn;
-  if (en) {
-    let best = -1;
-    let bd = Infinity;
-    const nodes = s.model!.nodes;
-    for (let i = 0; i < nodes.length / 3; i++) {
-      if (!Number.isFinite(en[i])) continue;
-      const d = (nodes[i * 3] - x) ** 2 + (nodes[i * 3 + 1] - y) ** 2 + (nodes[i * 3 + 2] - z) ** 2;
-      if (d < bd) {
-        bd = d;
-        best = i;
-      }
-    }
-    if (best >= 0 && bd < 25) eN = en[best] * scale;
-  }
-  s.set({ probe: { ...r, eN } });
+  if (!Number.isFinite(r.tissueId)) return;
+  const roi = r.roiId ? s.model.manifest.rois.find((q) => q.id === Math.round(r.roiId)) : undefined;
+  const tissue = s.model.manifest.tissues.find((t) => t.id === Math.round(r.tissueId));
+  const jMag1mA = roi?.key === 'pituitary' ? r.eMag * gmSigma : r.jMag;
+  const targetName = target?.kind === 'slice'
+    ? (roi ? `Срез · ${roi.name_ru}` : `Срез · ${tissue?.name_ru ?? `ткань ${r.tissueId}`}`)
+    : (roi?.name_ru ?? tissue?.name_ru ?? `ткань ${r.tissueId}`);
+  s.set({ probe: { point: [x, y, z], tissueId: r.tissueId, targetName, nearestLandmarks, eMag1mA: r.eMag, jMag1mA } });
 }

@@ -1,6 +1,7 @@
 import { HF_TRNS_CREST_DEFAULT, signalMetrics } from '../core/signal';
 import type { ElectrodeSpec } from '../core/types';
 import { runSolve } from './controller';
+import { formatProbeReadout } from './probe';
 import { useStore } from './store';
 
 function ElectrodeEditor({ index }: { index: 0 | 1 }) {
@@ -168,6 +169,7 @@ export function LeftPanel() {
 
 export function RightPanel() {
   const display = useStore((s) => s.display);
+  const montage = useStore((s) => s.montage);
   const setDisplay = useStore((s) => s.setDisplay);
   const setSlice = useStore((s) => s.setSlice);
   const bbox = useStore((s) => s.bbox);
@@ -219,6 +221,39 @@ export function RightPanel() {
         <label>кожа α <input type="range" min="0" max="1" step="0.05" value={display.skinOpacity} onChange={(x) => setDisplay({ skinOpacity: +x.target.value })} /></label>
       </section>
       <section className="card">
+        <h3>Проба</h3>
+        {probe && Number.isFinite(probe.tissueId) ? (
+          <div className="probe">
+            {(() => {
+              const r = formatProbeReadout(probe, montage, display.jUnit);
+              const fmt = (x: number) => (x === 0 ? '0' : Number(x.toPrecision(3)).toString());
+              const fmtSigned = (x: number) => `${x >= 0 ? '+' : '−'}${fmt(Math.abs(x))}`;
+              return (
+                <>
+                  <b>{probe.targetName}</b>
+                  {probe.zoneName && <span className="probe-zone">{probe.zoneName}</span>}
+                  {r.mode === 'tdcs' ? (
+                    <>
+                      <span>|J| (DC/RMS): <b>{fmt(r.jAbs)} {r.jUnitLabel}</b></span>
+                      {r.jSigned !== undefined && <span>J_n: <b className={r.jSigned >= 0 ? 'probe-pos' : 'probe-neg'}>{fmtSigned(r.jSigned)} {r.jUnitLabel}</b> ({r.jSigned >= 0 ? 'вход' : 'выход'})</span>}
+                      <span>|E| (DC/RMS): {fmt(r.eAbs)} В/м</span>
+                      {r.eSigned !== undefined && <span>E_n: {fmtSigned(r.eSigned)} В/м</span>}
+                    </>
+                  ) : (
+                    <>
+                      <span>|J| RMS: <b>{fmt(r.jRms)} {r.jUnitLabel}</b> · peak {fmt(r.jPeak)}</span>
+                      <span>|E| RMS: {fmt(r.eRms)} В/м · peak {fmt(r.ePeak)}</span>
+                    </>
+                  )}
+                  {probe.nearestLandmarks.length > 0 && <span className="small">Рядом: {probe.nearestLandmarks.map((l) => `${l.name} (${Math.round(l.distMm)} мм)`).join(', ')}</span>}
+                  <span className="small">{tissue?.name_ru ?? `ткань ${probe.tissueId}`} · MNI ({probe.point.map((v) => Math.round(v)).join(', ')}) мм</span>
+                </>
+              );
+            })()}
+          </div>
+        ) : <div className="small">Кликните по мозгу, структуре или срезу.</div>}
+      </section>
+      <section className="card">
         <h3>Срезы</h3>
         {(['x', 'y', 'z'] as const).map((a, i) => (
           <div key={a} className="slice">
@@ -243,24 +278,12 @@ export function RightPanel() {
           </label>
           {model.manifest.rois.filter((r) => r.group === 'subcortical').map((r) => (
             <label key={r.key} className="check">
-              <input type="checkbox" checked={roiVisible[r.key] ?? false} onChange={(x) => set({ roiVisible: { ...roiVisible, [r.key]: x.target.checked } })} />
+              <input type="checkbox" checked={roiVisible[r.key] ?? true} onChange={(x) => set({ roiVisible: { ...roiVisible, [r.key]: x.target.checked } })} />
               <span style={{ color: r.color }}>●</span> {r.name_ru}
             </label>
           ))}
         </section>
       )}
-      <section className="card">
-        <h3>Probe</h3>
-        {probe && Number.isFinite(probe.tissueId) ? (
-          <div className="probe">
-            <b>{tissue?.name_ru ?? `ткань ${probe.tissueId}`}</b>
-            <span>φ {probe.phi.toFixed(5)} В</span>
-            <span>|E| {probe.eMag.toFixed(4)} В/м</span>
-            <span>|J| {probe.jMag.toFixed(4)} А/м²</span>
-            {probe.eN !== undefined && <span>E_n {probe.eN.toFixed(4)} В/м</span>}
-          </div>
-        ) : <div className="small">Кликните по коре, оболочке или срезу.</div>}
-      </section>
     </aside>
   );
 }

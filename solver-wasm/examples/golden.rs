@@ -21,7 +21,7 @@ struct Roi { key: String, id: u16 }
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let mode = std::env::args().nth(1).unwrap_or_else(|| "generate".into());
     let root = std::path::PathBuf::from("..");
-    let bin = StimsimBin::open(root.join("web/public/assets/head-v1.0.bin"))?;
+    let bin = StimsimBin::open(root.join("web/public/assets/head-v1.1.bin"))?;
     let mesh = bin.mesh()?;
     let manifest: Manifest = serde_json::from_str(&std::fs::read_to_string(root.join("web/public/assets/model-head.json"))?)?;
     let presets: Vec<Preset> = serde_json::from_str(&std::fs::read_to_string(root.join("web/public/assets/presets.json"))?)?;

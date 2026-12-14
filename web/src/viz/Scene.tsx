@@ -4,6 +4,7 @@ import { useEffect, useMemo } from 'react';
 import * as THREE from 'three';
 import { signalMetrics } from '../core/signal';
 import { probeAt, requestPlane } from '../ui/controller';
+import { nearestTriangleVertex } from '../ui/probe';
 import { useStore } from '../ui/store';
 import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord, unitLabel } from './valueMapping';
 import { lutColor, normalizedPositive, normalizedSigned } from './colormaps';
@@ -26,7 +27,7 @@ function useClippingPlanes() {
   }, [display]);
 }
 
-function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint32Array; color: string; opacity: number; colored?: boolean; onProbe: boolean }) {
+function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint32Array; color: string; opacity: number; colored?: boolean; onProbe?: boolean }) {
   const nodes = useStore((s) => s.model?.nodes);
   const clipping = useClippingPlanes();
   const geometry = useMemo(() => (nodes && indices ? surfaceGeometry(nodes.slice(), indices.slice()) : undefined), [nodes, indices]);
@@ -54,12 +55,13 @@ function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint
   }, [geometry, colored, nodes, values, en, montage, display]);
   if (!geometry) return null;
   const click = (e: ThreeEvent<MouseEvent>) => {
-    if (!onProbe) return;
+    if (!onProbe || e.delta > 4) return;
+    if (clipping.some((pl) => pl.distanceToPoint(e.point) < 0)) return;
     e.stopPropagation();
     probeAt(e.point.x, e.point.y, e.point.z);
   };
   return (
-    <mesh geometry={geometry} onClick={click} visible={opacity > 0} renderOrder={opacity < 0.99 ? 10 : 0} frustumCulled={false}>
+    <mesh geometry={geometry} onClick={onProbe ? click : undefined} visible={opacity > 0} renderOrder={opacity < 0.99 ? 10 : 0} frustumCulled={false}>
       <meshStandardMaterial
         key={colored ? 'colored' : 'plain'}
         color={colored ? '#ffffff' : color}
@@ -142,7 +144,7 @@ function planeTexture(
 ) {
   const s = useStore.getState();
   const nodes = s.model?.nodes;
-  if (!nodes || !nodeValues) return new THREE.DataTexture(new Uint8Array(4), 1, 1);
+  if (!nodes || (!s.result.cortexSamples && !nodeValues)) return new THREE.DataTexture(new Uint8Array(4), 1, 1);
   const signed = display.component === 'dc_signed';
   const planeDisplay = signed ? { ...display, component: 'dc_abs' as const } : display;
   const tissues = s.model?.manifest.tissues ?? [];
@@ -192,6 +194,7 @@ function SlicePlane({ axis }: { axis: 'x' | 'y' | 'z' }) {
   const planeData = useStore((s) => s.planeData);
   const montage = useStore((s) => s.montage);
   const nodeValues = useStore((s) => s.result.nodeValues);
+  const cortexSamples = useStore((s) => s.result.cortexSamples);
   const solvedKey = useStore((s) => s.result.solvedKey);
   const sliceEnabled = display.slices[axis].enabled;
   const offset = display.slices[axis].offset;
@@ -212,11 +215,11 @@ function SlicePlane({ axis }: { axis: 'x' | 'y' | 'z' }) {
     const q = new THREE.Quaternion().setFromRotationMatrix(new THREE.Matrix4().makeBasis(u, v, n));
     return { pos, dims, q };
   }, [axis, bbox, offset]);
-  const texture = useMemo(() => (data ? planeTexture(data, 192, 192, display, montage, nodeValues) : undefined), [data, display, montage, nodeValues]);
+  const texture = useMemo(() => (data && (cortexSamples || nodeValues) ? planeTexture(data, 192, 192, display, montage, nodeValues) : undefined), [data, display, montage, nodeValues, cortexSamples]);
   useEffect(() => () => texture?.dispose(), [texture]);
   if (!display.slices[axis].enabled || !texture) return null;
   return (
-    <mesh position={geom.pos} quaternion={geom.q} onClick={(e) => { e.stopPropagation(); probeAt(e.point.x, e.point.y, e.point.z); }}>
+    <mesh position={geom.pos} quaternion={geom.q} onClick={(e) => { if (e.delta > 4) return; e.stopPropagation(); probeAt(e.point.x, e.point.y, e.point.z, { kind: 'slice' }); }}>
       <planeGeometry args={geom.dims} />
       <meshBasicMaterial map={texture} transparent alphaTest={0.01} side={THREE.DoubleSide} />
     </mesh>
@@ -242,8 +245,8 @@ function smoothByOneRing(values: Float32Array, tris: Uint32Array, nverts: number
   return out;
 }
 
-function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fallbackColor, onProbe, renderOrder, visible = true, forcedScale, forceSigma }: {
-  verts: Float32Array; tris: Uint32Array; refNormals?: Float32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; onProbe: boolean; renderOrder?: number; visible?: boolean; forcedScale?: number; forceSigma?: number;
+function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fallbackColor, probeTarget, renderOrder, visible = true, forcedScale, forceSigma }: {
+  verts: Float32Array; tris: Uint32Array; refNormals?: Float32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; probeTarget?: { kind: 'cortex'; hemisphere: 'L' | 'R' } | { kind: 'roi'; roiKey: string }; renderOrder?: number; visible?: boolean; forcedScale?: number; forceSigma?: number;
 }) {
   const clipping = useClippingPlanes();
   const geometry = useMemo(() => surfaceGeometry(verts.slice(), tris.slice(), refNormals), [verts, tris, refNormals]);
@@ -267,13 +270,23 @@ function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fal
     geometry.attributes.color.needsUpdate = true;
   }, [geometry, samples, stride, montage, display, tris, forcedScale, forceSigma]);
   const click = (e: ThreeEvent<MouseEvent>) => {
-    if (!onProbe) return;
+    if (!probeTarget || e.delta > 4) return;
+    if (clipping.some((pl) => pl.distanceToPoint(e.point) < 0)) return;
     e.stopPropagation();
-    probeAt(e.point.x, e.point.y, e.point.z);
+    const p: [number, number, number] = [e.point.x, e.point.y, e.point.z];
+    const vi = e.face ? nearestTriangleVertex(verts, e.face.a, e.face.b, e.face.c, p) : 0;
+    probeAt(
+      p[0],
+      p[1],
+      p[2],
+      probeTarget.kind === 'cortex'
+        ? { kind: 'cortex', hemisphere: probeTarget.hemisphere, vertexIndex: vi }
+        : { kind: 'roi', roiKey: probeTarget.roiKey, vertexIndex: vi },
+    );
   };
   const order = renderOrder ?? (opacity < 0.99 ? 5 : 0);
   return (
-    <mesh geometry={geometry} onClick={click} visible={visible && opacity > 0} renderOrder={order} frustumCulled={false}>
+    <mesh geometry={geometry} onClick={probeTarget ? click : undefined} visible={visible && opacity > 0} renderOrder={order} frustumCulled={false}>
       <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 0.99} roughness={0.68} metalness={0.02} clippingPlanes={clipping} side={THREE.DoubleSide} />
     </mesh>
   );
@@ -308,13 +321,13 @@ function CortexAndRoi() {
   const wmSigma = model.manifest.tissues.find((t) => t.name === 'wm')?.sigma ?? 0.126;
   return (
     <>
-      <SampledSurface verts={verts} tris={cortexSplit.leftTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" forcedScale={cortexScale} onProbe visible={cortexVisible.left} />
-      <SampledSurface verts={verts} tris={cortexSplit.rightTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" forcedScale={cortexScale} onProbe visible={cortexVisible.right} />
+      <SampledSurface verts={verts} tris={cortexSplit.leftTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" forcedScale={cortexScale} probeTarget={{ kind: 'cortex', hemisphere: 'L' }} visible={cortexVisible.left} />
+      <SampledSurface verts={verts} tris={cortexSplit.rightTris} refNormals={model.cortexNormals} samples={result.cortexSamples} stride={5} opacity={display.cortexOpacity} fallbackColor="#b7b7c8" forcedScale={cortexScale} probeTarget={{ kind: 'cortex', hemisphere: 'R' }} visible={cortexVisible.right} />
       {Object.entries(model.roiSurfaces).map(([key, surf]) => {
         const roi = model.manifest.rois.find((r) => r.key === key);
-        const visible = roiVisible[key] ?? false;
+        const visible = roiVisible[key] ?? true;
         if (!visible || !surf.verts.length || !surf.tris.length) return null;
-        return <SampledSurface key={key} verts={surf.verts} tris={surf.tris} samples={result.roiSamples?.[key]} stride={4} opacity={1} renderOrder={1} fallbackColor={roi?.color ?? '#8fd0ff'} forcedScale={cortexScale} forceSigma={key === 'corpus_callosum' ? wmSigma : gmSigma} onProbe />;
+        return <SampledSurface key={key} verts={surf.verts} tris={surf.tris} samples={result.roiSamples?.[key]} stride={4} opacity={1} renderOrder={1} fallbackColor={roi?.color ?? '#8fd0ff'} forcedScale={cortexScale} forceSigma={key === 'corpus_callosum' ? wmSigma : gmSigma} probeTarget={{ kind: 'roi', roiKey: key }} />;
       })}
     </>
   );
@@ -324,7 +337,7 @@ function ProbeMarker() {
   const probe = useStore((s) => s.probe);
   if (!probe || !Number.isFinite(probe.tissueId)) return null;
   return (
-    <mesh position={probe.point}>
+    <mesh position={probe.point} renderOrder={99}>
       <sphereGeometry args={[1.8, 16, 16]} />
       <meshBasicMaterial color="#f4e04d" depthTest={false} />
     </mesh>
@@ -355,7 +368,7 @@ export function Scene({ view }: { view: [number, number, number] | null }) {
       <ambientLight intensity={0.7} />
       <directionalLight position={[120, 80, 180]} intensity={0.6} />
       <directionalLight position={[-100, -80, -80]} intensity={0.35} />
-      {display.skinOpacity > 0 && <Surface indices={skinSurface} color={skinColor} opacity={display.skinOpacity} onProbe />}
+      {display.skinOpacity > 0 && <Surface indices={skinSurface} color={skinColor} opacity={display.skinOpacity} />}
       {gmSurface ? <Surface indices={gmSurface} color="#b7b7c8" opacity={display.cortexOpacity} colored onProbe /> : <CortexAndRoi />}
       <Electrode index={0} />
       <Electrode index={1} />

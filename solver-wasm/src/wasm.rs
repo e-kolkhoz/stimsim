@@ -1,9 +1,9 @@
 use crate::analysis::{
-    extract_tissue_surface, node_values_in_tissue, roi_point_tets as roi_point_tets_core,
+    extract_tissue_surface, node_values_in_tissue, prepare_tissue_points, roi_point_tets as roi_point_tets_core,
     sample_plane_in_mesh, sample_point_in_mesh, sample_points_in_mesh, sample_points_in_tissue,
-    sample_tets as sample_tets_core,
+    sample_prepared_tissue_points, sample_tets as sample_tets_core,
     select_electrode_faces as select_faces_core, surface_normal_component as surface_en_core,
-    ElectrodeSelectionSpec, SpatialGrid,
+    ElectrodeSelectionSpec, PreparedTissuePoint, SpatialGrid,
 };
 use crate::fem::{self, CsrMatrix};
 use crate::{BoundaryFace, Electrode, Mesh, Solution};
@@ -24,6 +24,7 @@ pub struct Solver {
     grid: SpatialGrid,
     solution: Option<Solution>,
     tet_roi: Option<Vec<u16>>,
+    cortex_prepared: Option<(u8, Vec<PreparedTissuePoint>)>,
 }
 
 #[wasm_bindgen]
@@ -80,6 +81,7 @@ impl Solver {
             grid,
             solution: None,
             tet_roi: None,
+            cortex_prepared: None,
         })
     }
 
@@ -160,6 +162,24 @@ impl Solver {
         Ok(output)
     }
 
+    /// Runs the solve and returns only [iterations, residual].
+    pub fn solve_stats(&mut self, electrodes_json: &str) -> Result<Vec<f64>, JsError> {
+        let electrodes: Vec<Electrode> = serde_json::from_str(electrodes_json)
+            .map_err(|e| JsError::new(&format!("bad electrodes json: {e}")))?;
+        let solution = fem::solve(
+            &self.mesh,
+            &self.stiffness,
+            &self.boundary,
+            &electrodes,
+            1e-8,
+            20_000,
+        )
+        .map_err(|e| JsError::new(&e.to_string()))?;
+        let out = vec![solution.iterations as f64, solution.residual];
+        self.solution = Some(solution);
+        Ok(out)
+    }
+
     pub fn node_values_in_tissue(&self, tissue_id: u8) -> Result<Vec<f32>, JsError> {
         let solution = self
             .solution
@@ -180,13 +200,17 @@ impl Solver {
         Ok(surface_en_core(&self.mesh, solution, surface))
     }
 
-    /// [tissue_id, phi, |E|, |J|, Ex, Ey, Ez], NaN outside the mesh.
+    /// [tissue_id, phi, |E|, |J|, Ex, Ey, Ez, roi_id], NaN outside the mesh.
     pub fn sample_point(&self, x: f64, y: f64, z: f64) -> Result<Vec<f32>, JsError> {
         let solution = self
             .solution
             .as_ref()
             .ok_or_else(|| JsError::new("solve has not been run"))?;
-        Ok(sample_point_in_mesh(&self.mesh, &self.grid, solution, x, y, z)[..7].to_vec())
+        let mut out = sample_point_in_mesh(&self.mesh, &self.grid, solution, x, y, z);
+        if let Some((ti, _)) = self.grid.locate(&self.mesh, [x, y, z]) {
+            out[7] = self.tet_roi.as_ref().map(|roi| roi[ti] as f32).unwrap_or(0.0);
+        }
+        Ok(out.to_vec())
     }
 
     /// Flat triangle indices [a,b,c] of the whole outer boundary.
@@ -240,15 +264,15 @@ impl Solver {
             if items.is_empty() { continue; }
             let sw: f64 = items.iter().map(|x| x.1).sum();
             let mean = items.iter().map(|x| x.0*x.1).sum::<f64>()/sw;
-            let q = |items: &mut Vec<(f64,f64)>, qq: f64| {
-                items.sort_by(|a,b| a.0.partial_cmp(&b.0).unwrap());
+            items.sort_by(|a,b| a.0.partial_cmp(&b.0).unwrap());
+            let q = |items: &[(f64,f64)], qq: f64| {
                 let target=qq*sw; let mut acc=0.0;
                 for &(v,w) in items.iter() { acc+=w; if acc>=target { return v; } }
                 items.last().map(|x| x.0).unwrap_or(0.0)
             };
-            let p95=q(&mut items.clone(),0.95);
-            let p99=q(&mut items.clone(),0.99);
-            let maxv=items.iter().map(|x| x.0).fold(0.0,f64::max);
+            let p95=q(items,0.95);
+            let p99=q(items,0.99);
+            let maxv=items.last().map(|x| x.0).unwrap_or(0.0);
             let o=rid*5;
             out[o]=rid as f32; out[o+1]=mean as f32; out[o+2]=p95 as f32; out[o+3]=p99 as f32; out[o+4]=maxv as f32;
         }
@@ -295,6 +319,36 @@ impl Solver {
             return Err(JsError::new("xyz and normals must both be flat [N,3]"));
         }
         Ok(sample_points_in_mesh(&self.mesh, &self.grid, solution, xyz, Some(normals)))
+    }
+
+    /// Tissue-aware cortical samples with tetrahedra prepared once per surface.
+    pub fn sample_cortex(&mut self, xyz: &[f64], normals: &[f64], tissue_id: u8) -> Result<Vec<f32>, JsError> {
+        let solution = self
+            .solution
+            .as_ref()
+            .ok_or_else(|| JsError::new("solve has not been run"))?;
+        if xyz.len() % 3 != 0 || normals.len() != xyz.len() {
+            return Err(JsError::new("xyz and normals must both be flat [N,3]"));
+        }
+        let n = xyz.len() / 3;
+        let stale = match &self.cortex_prepared {
+            Some((id, prepared)) => *id != tissue_id || prepared.len() != n,
+            None => true,
+        };
+        if stale {
+            let prepared = prepare_tissue_points(
+                &self.mesh,
+                &self.grid,
+                xyz,
+                normals,
+                tissue_id,
+                &[1.0, 0.5, 1.5, 2.0, 3.0],
+                4.0,
+            );
+            self.cortex_prepared = Some((tissue_id, prepared));
+        }
+        let prepared = &self.cortex_prepared.as_ref().unwrap().1;
+        Ok(sample_prepared_tissue_points(&self.mesh, solution, prepared))
     }
 
     /// Tissue-aware cortical batch samples, N records [tissue, phi, |E|, |J|, E_n].

@@ -1,5 +1,5 @@
 import type { MeshBundle } from '../core/types';
-import type { SolveResult, WorkerRequestDraft, WorkerRequest, WorkerResponse } from '../core/workerMessages';
+import type { SamplePointResult, SolveResult, WorkerRequestDraft, WorkerRequest, WorkerResponse } from '../core/workerMessages';
 
 export class SolverClient {
   private worker: Worker;
@@ -53,7 +53,7 @@ export class SolverClient {
   samplePointsInTissue(xyz: Float32Array, normals: Float32Array, tissueId: number): Promise<Float32Array> { const a=xyz.slice(), b=normals.slice(); return this.call({ cmd: 'samplePointsInTissue', xyz: a, normals: b, tissueId }, [a.buffer,b.buffer]); }
   solve(electrodesJson: string): Promise<SolveResult> { return this.call({ cmd: 'solve', electrodesJson }); }
   samplePlane(axis: number, offset: number, nu = 192, nv = 192): Promise<Float32Array> { return this.call({ cmd: 'samplePlane', axis, offset, nu, nv }); }
-  samplePoint(x: number, y: number, z: number): Promise<any> { return this.call({ cmd: 'samplePoint', x, y, z }); }
+  samplePoint(x: number, y: number, z: number): Promise<SamplePointResult> { return this.call({ cmd: 'samplePoint', x, y, z }); }
   tissueSurface(tissueId: number): Promise<Uint32Array> { return this.call({ cmd: 'tissueSurface', tissueId }); }
   outerSurface(): Promise<Uint32Array> { return this.call({ cmd: 'outerSurface' }); }
   samplePoints(xyz: Float32Array): Promise<Float32Array> { const a=xyz.slice(); return this.call({ cmd: 'samplePoints', xyz: a }, [a.buffer]); }

@@ -1,5 +1,3 @@
-import type { ProbeInfo } from './types';
-
 export type WorkerRequest =
   | { id: number; cmd: 'init'; nodes: Float32Array; tets: Uint32Array; tetTissue: Uint8Array; tissueSigma: Float32Array; gmTissue: number; cortexXyz?: Float32Array; cortexNormals?: Float32Array; tetRoi?: Uint16Array }
   | { id: number; cmd: 'selectElectrode'; spec: unknown }
@@ -31,11 +29,19 @@ export interface SolveResult {
   iterations: number;
   residual: number;
   solveMs: number;
-  nodeValues: Float32Array;
-  surfaceEn: Float32Array;
+  nodeValues?: Float32Array;
+  surfaceEn?: Float32Array;
   cortexSamples?: Float32Array;
   roiStatsE?: Float32Array;
   roiStatsJ?: Float32Array;
 }
 
-export interface SamplePointResult extends ProbeInfo {}
+export interface SamplePointResult {
+  point: [number, number, number];
+  tissueId: number;
+  phi: number;
+  eMag: number;
+  jMag: number;
+  e: [number, number, number];
+  roiId: number;
+}

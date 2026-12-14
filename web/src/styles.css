@@ -26,6 +26,9 @@ button.primary { background: var(--accent); color: #fff; border-color: var(--acc
 .small { font-size: 11px; color: var(--muted); margin: 4px 0; }
 .slice { display: grid; grid-template-columns: 55px 1fr 40px; align-items: center; gap: 4px; margin-bottom: 4px; }
 .probe { display: flex; flex-direction: column; gap: 3px; font-size: 12px; }
+.probe-zone { color: #9fc7ff; font-weight: 500; }
+.probe-pos { color: #f08070; }
+.probe-neg { color: #7cb3f5; }
 
 .viewport { flex: 1; min-width: 0; display: flex; flex-direction: column; position: relative; }
 .canvas-wrap { flex: 1; position: relative; min-height: 0; overflow: hidden; }

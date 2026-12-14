@@ -95,12 +95,20 @@ export interface SolveStats {
   areas: number[];
 }
 
+export interface NearestLandmark {
+  name: string;
+  system?: string;
+  distMm: number;
+}
+
 export interface ProbeInfo {
   point: [number, number, number];
   tissueId: number;
-  phi: number;
-  eMag: number;
-  jMag: number;
-  e: [number, number, number];
-  eN?: number;
+  targetName: string;
+  zoneName?: string;
+  nearestLandmarks: NearestLandmark[];
+  eMag1mA: number;
+  jMag1mA: number;
+  eN1mA?: number;
+  jN1mA?: number;
 }

@@ -19,7 +19,7 @@ describe('sha256Hex фолбэк без crypto.subtle', () => {
     // @ts-expect-error намеренно удаляем crypto
     delete globalThis.crypto;
     try {
-      const buf = readFileSync('public/assets/head-v1.0.bin');
+      const buf = readFileSync('public/assets/head-v1.1.bin');
       const ab = buf.buffer.slice(buf.byteOffset, buf.byteOffset + buf.byteLength);
       const manifest = JSON.parse(readFileSync('public/assets/model-head.json', 'utf8'));
       expect(await sha256Hex(ab)).toBe(manifest.sha256);

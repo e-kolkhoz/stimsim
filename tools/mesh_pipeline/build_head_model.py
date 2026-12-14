@@ -814,12 +814,12 @@ def write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, me
         "coordinate_space": "MNI",
         "pipeline": "build_head_model.py 1.0",
     }
-    binpath = OUT / "head-v1.0.bin"
+    binpath = OUT / "head-v1.1.bin"
     write_stimsim_bin(binpath, arrays, meta)
     sha = hashlib.sha256(binpath.read_bytes()).hexdigest()
     rois = [{"id": rid, **meta2} for rid, meta2 in sorted(ROI_META.items())]
     doc = {
-        "model_version": "1.0",
+        "model_version": "1.1",
         "name": "Анатомическая модель головы ICBM-NY с синтетическими плечами",
         "source": "New York Head / ICBM-NY: Huang, Parra, Haufe (2016), NeuroImage, doi:10.1016/j.neuroimage.2015.12.019; https://parralab.org/nyhead",
         "license": "NYHead license (permissive, attribution required); ROI atlases Harvard-Oxford и AAL — см. их лицензии",

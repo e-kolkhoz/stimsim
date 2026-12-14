@@ -499,6 +499,92 @@ pub fn sample_tets(mesh: &Mesh, solution: &Solution, tets: &[u32]) -> Vec<f32> {
     out
 }
 
+
+#[derive(Clone, Copy, Debug)]
+pub struct PreparedTissuePoint {
+    pub tet: u32,
+    pub weights: [f64; 4],
+    pub normal: [f64; 3],
+}
+
+/// Resolves tissue-aware sampling tetrahedra and barycentric weights once per surface.
+pub fn prepare_tissue_points(
+    mesh: &Mesh,
+    grid: &SpatialGrid,
+    xyz: &[f64],
+    normals: &[f64],
+    tissue_id: u8,
+    offsets: &[f64],
+    max_fallback_mm: f64,
+) -> Vec<PreparedTissuePoint> {
+    let n = xyz.len() / 3;
+    let mut out = vec![
+        PreparedTissuePoint {
+            tet: NO_TET,
+            weights: [0.0; 4],
+            normal: [0.0; 3],
+        };
+        n
+    ];
+    for i in 0..n {
+        let p0 = [xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]];
+        let no = [normals[i * 3], normals[i * 3 + 1], normals[i * 3 + 2]];
+        out[i].normal = no;
+        let mut chosen = None;
+        for &t in offsets {
+            let p = [p0[0] - t * no[0], p0[1] - t * no[1], p0[2] - t * no[2]];
+            if let Some((ti, _)) = grid.locate(mesh, p) {
+                if mesh.tet_tissue[ti] == tissue_id {
+                    chosen = Some((ti, p));
+                    break;
+                }
+            }
+        }
+        if chosen.is_none() {
+            if let Some(ti) = grid.nearest_tissue_centroid(mesh, p0, tissue_id, max_fallback_mm) {
+                chosen = Some((ti, tet_centroid(mesh, ti)));
+            }
+        }
+        if let Some((ti, p)) = chosen {
+            out[i].tet = ti as u32;
+            out[i].weights = barycentric(mesh, ti, p).unwrap_or([0.25; 4]);
+        }
+    }
+    out
+}
+
+/// Samples prepared cortical points as stride-5 records [tissue_id, phi, |E|, |J|, E_n].
+pub fn sample_prepared_tissue_points(
+    mesh: &Mesh,
+    solution: &Solution,
+    prepared: &[PreparedTissuePoint],
+) -> Vec<f32> {
+    let mut out = vec![f32::NAN; prepared.len() * 5];
+    for (i, pp) in prepared.iter().enumerate() {
+        if pp.tet == NO_TET || pp.tet as usize >= mesh.tets.len() {
+            continue;
+        }
+        let ti = pp.tet as usize;
+        let tet = mesh.tets[ti];
+        let mut phi = 0.0;
+        for a in 0..4 {
+            phi += pp.weights[a] * solution.phi[tet[a] as usize];
+        }
+        let e = solution.e_tet[ti];
+        let em = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt();
+        let jm = mesh.tet_sigma[ti] * em;
+        let no = pp.normal;
+        let en = -(((e[0] as f32) as f64) * no[0] + ((e[1] as f32) as f64) * no[1] + ((e[2] as f32) as f64) * no[2]) as f32;
+        let o = i * 5;
+        out[o] = mesh.tet_tissue[ti] as f32;
+        out[o + 1] = phi as f32;
+        out[o + 2] = em as f32;
+        out[o + 3] = jm as f32;
+        out[o + 4] = en;
+    }
+    out
+}
+
 pub fn sample_point_in_mesh(
     mesh: &Mesh,
     grid: &SpatialGrid,

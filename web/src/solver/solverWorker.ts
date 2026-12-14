@@ -44,20 +44,19 @@ async function handle(req: WorkerRequest): Promise<any> {
       return solver.electrode_area(req.faces);
     case 'solve': {
       const t0 = performance.now();
-      const out = solver.solve(req.electrodesJson);
+      const [iterations, residual] = solver.solve_stats(req.electrodesJson);
       const solveMs = performance.now() - t0;
-      const result = {
-        iterations: out.iterations(),
-        residual: out.residual(),
+      const hasCortex = !!(cortexXyz && cortexNormals);
+      return {
+        iterations,
+        residual,
         solveMs,
-        nodeValues: solver.node_values_in_tissue(gmTissue),
-        surfaceEn: solver.surface_normal_component(gmTissue),
-        cortexSamples: cortexXyz && cortexNormals ? solver.sample_points_in_tissue(Float64Array.from(cortexXyz), Float64Array.from(cortexNormals), gmTissue) : undefined,
+        nodeValues: hasCortex ? undefined : solver.node_values_in_tissue(gmTissue),
+        surfaceEn: hasCortex ? undefined : solver.surface_normal_component(gmTissue),
+        cortexSamples: hasCortex ? solver.sample_cortex(Float64Array.from(cortexXyz!), Float64Array.from(cortexNormals!), gmTissue) : undefined,
         roiStatsE: solver.roi_stats_all('E'),
         roiStatsJ: solver.roi_stats_all('J'),
       };
-      out.free();
-      return result;
     }
     case 'samplePlane':
       return solver.sample_plane(req.axis, req.offset, req.nu, req.nv);
@@ -70,6 +69,7 @@ async function handle(req: WorkerRequest): Promise<any> {
         eMag: a[2],
         jMag: a[3],
         e: [a[4], a[5], a[6]],
+        roiId: a[7],
       };
     }
     case 'roiStats':
