@@ -200,6 +200,7 @@ export function RightPanel() {
             <option value="dc_signed">DC знаковая</option><option value="dc_abs">DC модуль</option><option value="ac">AC</option>
           </select>
         </label>
+        {display.component === 'dc_signed' && <div className="small">Знак определён только на коре: подкорковые структуры в знаковом режиме нейтральные, их величину показывает «DC модуль».</div>}
         {display.component === 'ac' && (
           <label>AC метрика
             <select value={display.acMetric} onChange={(x) => setDisplay({ acMetric: x.target.value as 'rms' | 'peak' | 'p2p' })}>
@@ -227,7 +228,7 @@ export function RightPanel() {
           </div>
         ))}
         <button onClick={() => setDisplay({ sliceFlip: !display.sliceFlip })}>Перевернуть сторону отсечения</button>
-        <div className="small">На плоском срезе знаковая компонента показана модулем: нормаль коры в плоскости не определена.</div>
+        <div className="small">В знаковом режиме срез показывает модуль в серой шкале (тёмное — 0, светлое — верх шкалы модуля): нормаль коры в плоскости не определена.</div>
       </section>
       {model && model.manifest.rois.length > 0 && (
         <section className="card">

@@ -7,6 +7,7 @@ import { SolverClient } from '../solver/solverClient';
 import { updateBBox, useStore } from './store';
 
 let solveSeq = 0;
+let roiSurfaceTets: Record<string, Uint32Array> = {};
 
 let initPromise: Promise<void> | undefined;
 
@@ -52,6 +53,9 @@ async function initAppImpl() {
       model.cortexVerts ? Promise.resolve(undefined) : client.tissueSurface(gm.id),
       hasTorso ? client.outerSurface() : client.tissueSurface(skin.id),
     ]);
+    const mapped = model.tetRoi ? model.manifest.rois.filter((r) => model.roiSurfaces[r.key]?.verts.length) : [];
+    const mappedTets = await Promise.all(mapped.map((r) => client.roiPointTets(model.roiSurfaces[r.key].verts, r.id)));
+    roiSurfaceTets = Object.fromEntries(mapped.map((r, i) => [r.key, mappedTets[i]]));
     const initMs = performance.now() - initT0;
     useStore.getState().set({
       gmSurface,
@@ -113,10 +117,9 @@ export async function runSolve() {
       bc: { Cem: { z_ohm_m2: CONTACT_Z[e.contact] } },
     }));
     const out = await client.solve(JSON.stringify(electrodes));
-    const roiSamples: Record<string, Float32Array> = {};
-    for (const [key, surf] of Object.entries(model.roiSurfaces)) {
-      if (surf.verts.length) roiSamples[key] = await client.samplePoints(surf.verts);
-    }
+    const roiKeys = Object.keys(model.roiSurfaces).filter((k) => model.roiSurfaces[k].verts.length);
+    const sampled = await Promise.all(roiKeys.map((k) => (roiSurfaceTets[k] ? client.sampleTets(roiSurfaceTets[k]) : client.samplePoints(model.roiSurfaces[k].verts))));
+    const roiSamples: Record<string, Float32Array> = Object.fromEntries(roiKeys.map((k, i) => [k, sampled[i]]));
     if (seq !== solveSeq) return;
     useStore.getState().set({
       result: {

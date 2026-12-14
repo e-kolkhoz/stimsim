@@ -1,6 +1,7 @@
 use crate::analysis::{
-    extract_tissue_surface, node_values_in_tissue, sample_plane_in_mesh, sample_point_in_mesh,
-    sample_points_in_mesh, sample_points_in_tissue,
+    extract_tissue_surface, node_values_in_tissue, roi_point_tets as roi_point_tets_core,
+    sample_plane_in_mesh, sample_point_in_mesh, sample_points_in_mesh, sample_points_in_tissue,
+    sample_tets as sample_tets_core,
     select_electrode_faces as select_faces_core, surface_normal_component as surface_en_core,
     ElectrodeSelectionSpec, SpatialGrid,
 };
@@ -264,6 +265,24 @@ impl Solver {
             return Err(JsError::new("xyz length must be divisible by 3"));
         }
         Ok(sample_points_in_mesh(&self.mesh, &self.grid, solution, xyz, None))
+    }
+
+    /// One ROI tetrahedron index per point, or NO_TET when the ROI is absent.
+    pub fn roi_point_tets(&self, xyz: &[f64], roi_id: u16) -> Result<Vec<u32>, JsError> {
+        if xyz.len() % 3 != 0 {
+            return Err(JsError::new("xyz length must be divisible by 3"));
+        }
+        let roi = self.tet_roi.as_ref().ok_or_else(|| JsError::new("tet_roi is not set"))?;
+        Ok(roi_point_tets_core(&self.mesh, roi, xyz, roi_id))
+    }
+
+    /// N records [tissue_id, phi, |E|, |J|] for tetrahedron centroids.
+    pub fn sample_tets(&self, tets: &[u32]) -> Result<Vec<f32>, JsError> {
+        let solution = self
+            .solution
+            .as_ref()
+            .ok_or_else(|| JsError::new("solve has not been run"))?;
+        Ok(sample_tets_core(&self.mesh, solution, tets))
     }
 
     /// N records [tissue_id, phi, |E|, |J|, E_n] for supplied unit normals.

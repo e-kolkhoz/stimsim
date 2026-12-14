@@ -80,6 +80,10 @@ async function handle(req: WorkerRequest): Promise<any> {
       return solver.outer_surface();
     case 'samplePoints':
       return solver.sample_points(Float64Array.from(req.xyz));
+    case 'roiPointTets':
+      return solver.roi_point_tets(Float64Array.from(req.xyz), req.roiId);
+    case 'sampleTets':
+      return solver.sample_tets(req.tets);
     case 'samplePointsEn':
       return solver.sample_points_en(Float64Array.from(req.xyz), Float64Array.from(req.normals));
     case 'samplePointsInTissue':

@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 import { useStore } from '../ui/store';
-import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, unitLabel } from './valueMapping';
+import { colorMapFor, sceneScale, unitLabel } from './valueMapping';
 import { LUTS } from './colormaps';
 
 export function ColorBar() {
@@ -18,15 +18,9 @@ export function ColorBar() {
       stops.push(`rgb(${lut[i * 3]},${lut[i * 3 + 1]},${lut[i * 3 + 2]})`);
     }
     stops.push(`rgb(${lut[255 * 3]},${lut[255 * 3 + 1]},${lut[255 * 3 + 2]})`);
-    const tissues = useStore.getState().model?.manifest.tissues;
-    let scalar: Float32Array | undefined;
-    if (cortexSamples && tissues) scalar = sampleScalars(cortexSamples, 5, montage, display, tissues);
-    else if (values && nNodes) {
-      const gmSigma = tissues?.find((t) => t.role === 'gm')?.sigma ?? 0.33;
-      scalar = nodeScalarValues(values, en, nNodes, montage, display, gmSigma);
-    }
-    if (!scalar) return { grad: stops.join(','), lo: 0, hi: 1 };
-    const scale = displayScale(scalar, display);
+    const tissues = useStore.getState().model?.manifest.tissues ?? [];
+    const scale = sceneScale({ cortexSamples, nodeValues: values, surfaceEn: en }, nNodes, montage, display, tissues);
+    if (scale === undefined) return { grad: stops.join(','), lo: 0, hi: 1 };
     if (display.component === 'dc_signed') return { grad: stops.join(','), lo: -scale, hi: scale };
     return { grad: stops.join(','), lo: 0, hi: scale };
   }, [values, cortexSamples, en, nNodes, montage, display, cmap]);

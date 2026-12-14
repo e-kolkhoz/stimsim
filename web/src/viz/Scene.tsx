@@ -5,7 +5,7 @@ import * as THREE from 'three';
 import { signalMetrics } from '../core/signal';
 import { probeAt, requestPlane } from '../ui/controller';
 import { useStore } from '../ui/store';
-import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, unitLabel } from './valueMapping';
+import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord, unitLabel } from './valueMapping';
 import { lutColor, normalizedPositive, normalizedSigned } from './colormaps';
 import { bboxCenterSize, surfaceGeometry } from './geometry';
 import { buildConformalElectrodeGeometry } from './electrodeMesh';
@@ -143,10 +143,11 @@ function planeTexture(
   const s = useStore.getState();
   const nodes = s.model?.nodes;
   if (!nodes || !nodeValues) return new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  const gmSigma = s.model?.manifest.tissues.find((t) => t.role === 'gm')?.sigma ?? 0.33;
-  const scalar = nodeScalarValues(nodeValues, s.result.surfaceEn, nodes.length / 3, montage, display, gmSigma);
-  const scale = displayScale(scalar, display);
-  const cmap = colorMapFor(display.component);
+  const signed = display.component === 'dc_signed';
+  const planeDisplay = signed ? { ...display, component: 'dc_abs' as const } : display;
+  const tissues = s.model?.manifest.tissues ?? [];
+  const scale = sceneScale(s.result, nodes.length / 3, montage, planeDisplay, tissues) ?? 1;
+  const cmap = signed ? 'mono' : colorMapFor(display.component);
   const jconv = display.quantity === 'J' && display.jUnit === 'mA_cm2' ? 0.1 : 1;
   const sigScale = display.component === 'ac' ? planeAcScale(montage, display.acMetric) : Math.abs(planeDcScale(montage));
   const rgba = new Uint8Array(nu * nv * 4);
@@ -258,7 +259,7 @@ function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fal
     const cmap = colorMapFor(display.component);
     const arr = new Float32Array(scalar.length * 3);
     for (let i = 0; i < scalar.length; i++) {
-      const x = display.component === 'dc_signed' && stride === 5 ? normalizedSigned(scalar[i], scale) : normalizedPositive(Math.abs(scalar[i]), scale);
+      const x = surfaceColorCoord(scalar[i], scale, display.component, stride === 5);
       const c = lutColor(cmap, x);
       arr[i * 3] = c[0]; arr[i * 3 + 1] = c[1]; arr[i * 3 + 2] = c[2];
     }
@@ -298,10 +299,9 @@ function CortexAndRoi() {
     return { leftTris: new Uint32Array(left), rightTris: new Uint32Array(right) };
   }, [model]);
   const cortexScale = useMemo(() => {
-    if (!model?.manifest.tissues || !result.cortexSamples) return undefined;
-    const scalar = sampleScalars(result.cortexSamples, 5, montage, display, model.manifest.tissues);
-    return displayScale(scalar, display);
-  }, [model, result.cortexSamples, montage, display]);
+    if (!model?.manifest.tissues) return undefined;
+    return sceneScale(result, model.nodes.length / 3, montage, display, model.manifest.tissues);
+  }, [model, result, montage, display]);
   if (!model?.cortexVerts || !model.cortexTris || !cortexSplit) return null;
   const verts = model.cortexVertsRaw ?? model.cortexVerts;
   const gmSigma = model.manifest.tissues.find((t) => t.name === 'gm')?.sigma ?? 0.276;

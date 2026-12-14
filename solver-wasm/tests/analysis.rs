@@ -1,8 +1,8 @@
 use std::collections::HashMap;
 use stimsim_solver::analysis::{
-    extract_tissue_surface, node_values_in_tissue, sample_plane_in_mesh, sample_point_in_mesh,
-    sample_points_in_mesh, sample_points_in_tissue, select_electrode_faces, select_electrode_faces_weighted,
-    surface_normal_component, ElectrodeSelectionSpec, SpatialGrid,
+    extract_tissue_surface, node_values_in_tissue, roi_point_tets, sample_plane_in_mesh, sample_point_in_mesh,
+    sample_points_in_mesh, sample_points_in_tissue, sample_tets, select_electrode_faces, select_electrode_faces_weighted,
+    surface_normal_component, ElectrodeSelectionSpec, SpatialGrid, NO_TET,
 };
 use stimsim_solver::binio::StimsimBin;
 use stimsim_solver::fem::{assemble, extract_boundary_faces, face_area_normal, solve};
@@ -54,6 +54,67 @@ fn test_solution(
     ];
     let sol = solve(mesh, &stiffness, &boundary, &electrodes, 1e-8, 50_000).unwrap();
     (stiffness, boundary, sol)
+}
+
+fn tet_centroid(mesh: &Mesh, ti: usize) -> [f64; 3] {
+    let mut c = [0.0; 3];
+    for &vi in &mesh.tets[ti] {
+        for k in 0..3 {
+            c[k] += mesh.nodes[vi as usize][k] * 0.25;
+        }
+    }
+    c
+}
+
+#[test]
+fn test_roi_point_tets_and_sample_tets() {
+    let mesh = load();
+    let (_, _, sol) = test_solution(&mesh);
+    let origin = [0.0, 0.0, 40.0];
+    let mut tet_roi = vec![0u16; mesh.tets.len()];
+    for ti in 0..mesh.tets.len() {
+        let c = tet_centroid(&mesh, ti);
+        let d2 = (c[0] - origin[0]).powi(2) + (c[1] - origin[1]).powi(2) + (c[2] - origin[2]).powi(2);
+        if d2 < 25.0 * 25.0 {
+            tet_roi[ti] = 1;
+        }
+    }
+    let roi_tets: Vec<usize> = (0..mesh.tets.len()).filter(|&ti| tet_roi[ti] == 1).collect();
+    assert!(!roi_tets.is_empty());
+
+    let ti = roi_tets[0];
+    let c = tet_centroid(&mesh, ti);
+    let out = roi_point_tets(&mesh, &tet_roi, &[c[0], c[1], c[2]], 1);
+    assert_eq!(out, vec![ti as u32]);
+
+    let p = [0.0, 0.0, -60.0];
+    let out = roi_point_tets(&mesh, &tet_roi, &[p[0], p[1], p[2]], 1);
+    assert_eq!(out.len(), 1);
+    let got = out[0] as usize;
+    assert_eq!(tet_roi[got], 1);
+    let mut expected = usize::MAX;
+    let mut best = f64::INFINITY;
+    for &candidate in &roi_tets {
+        let cc = tet_centroid(&mesh, candidate);
+        let d2 = (cc[0] - p[0]).powi(2) + (cc[1] - p[1]).powi(2) + (cc[2] - p[2]).powi(2);
+        if d2 < best {
+            best = d2;
+            expected = candidate;
+        }
+    }
+    assert_eq!(got, expected);
+
+    let empty = roi_point_tets(&mesh, &tet_roi, &[p[0], p[1], p[2], c[0], c[1], c[2]], 7);
+    assert_eq!(empty, vec![NO_TET, NO_TET]);
+
+    let samples = sample_tets(&mesh, &sol, &[ti as u32, NO_TET]);
+    assert_eq!(samples.len(), 8);
+    assert_eq!(samples[0] as u8, mesh.tet_tissue[ti]);
+    let e = sol.e_tet[ti];
+    let em = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt() as f32;
+    assert!((samples[2] - em).abs() / em < 1e-6, "sample |E| {} vs {em}", samples[2]);
+    assert!((samples[3] - (mesh.tet_sigma[ti] as f32) * em).abs() / ((mesh.tet_sigma[ti] as f32) * em) < 1e-6);
+    assert!(samples[4..8].iter().all(|x| x.is_nan()));
 }
 
 #[test]

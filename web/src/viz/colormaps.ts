@@ -1,4 +1,4 @@
-export type ColorMapName = 'diverging' | 'sequential' | 'warm';
+export type ColorMapName = 'diverging' | 'sequential' | 'warm' | 'mono';
 
 type Rgb = [number, number, number];
 
@@ -14,6 +14,7 @@ const turbo: Rgb[] = [
   [218, 57, 7], [178, 26, 1], [122, 4, 3],
 ];
 const warm: Rgb[] = [[72, 74, 82], [130, 82, 62], [220, 110, 28], [245, 160, 35], [210, 35, 25]];
+const mono: Rgb[] = [[52, 55, 62], [244, 245, 248]];
 
 function makeLut(stops: Rgb[]): Uint8Array {
   const out = new Uint8Array(256 * 3);
@@ -30,6 +31,7 @@ export const LUTS: Record<ColorMapName, Uint8Array> = {
   diverging: makeLut(diverging),
   sequential: makeLut(turbo),
   warm: makeLut(warm),
+  mono: makeLut(mono),
 };
 
 export function lutColor(name: ColorMapName, x: number): [number, number, number] {

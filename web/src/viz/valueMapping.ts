@@ -1,6 +1,6 @@
 import { signalMetrics } from '../core/signal';
 import type { DisplayState, MontageSpec } from '../core/types';
-import { percentile } from './colormaps';
+import { normalizedPositive, normalizedSigned, percentile } from './colormaps';
 
 type Display = DisplayState & { jUnit: 'A_m2' | 'mA_cm2' };
 
@@ -72,6 +72,26 @@ export function displayScale(values: Float32Array, display: Display): number {
   const abs = new Float32Array(values.length);
   for (let i = 0; i < values.length; i++) abs[i] = Math.abs(values[i]);
   return Math.max(percentile(abs, display.component === 'dc_signed' ? 0.995 : 0.99), 1e-12);
+}
+
+export function sceneScale(
+  r: { cortexSamples?: Float32Array; nodeValues?: Float32Array; surfaceEn?: Float32Array },
+  nNodes: number,
+  montage: MontageSpec,
+  display: Display,
+  tissues: readonly { id: number; sigma: number; role?: string }[],
+): number | undefined {
+  if (r.cortexSamples) return displayScale(sampleScalars(r.cortexSamples, 5, montage, display, tissues), display);
+  if (r.nodeValues && nNodes) {
+    const gmSigma = tissues.find((t) => t.role === 'gm')?.sigma ?? 0.33;
+    return displayScale(nodeScalarValues(r.nodeValues, r.surfaceEn, nNodes, montage, display, gmSigma), display);
+  }
+  return undefined;
+}
+
+export function surfaceColorCoord(v: number, scale: number, component: Display['component'], hasNormal: boolean): number {
+  if (component !== 'dc_signed') return normalizedPositive(Math.abs(v), scale);
+  return hasNormal ? normalizedSigned(v, scale) : 0.5;
 }
 
 export function colorMapFor(component: Display['component']): 'diverging' | 'sequential' | 'warm' {

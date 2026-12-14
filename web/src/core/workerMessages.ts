@@ -12,6 +12,8 @@ export type WorkerRequest =
   | { id: number; cmd: 'tissueSurface'; tissueId: number }
   | { id: number; cmd: 'outerSurface' }
   | { id: number; cmd: 'samplePoints'; xyz: Float32Array }
+  | { id: number; cmd: 'roiPointTets'; xyz: Float32Array; roiId: number }
+  | { id: number; cmd: 'sampleTets'; tets: Uint32Array }
   | { id: number; cmd: 'samplePointsEn'; xyz: Float32Array; normals: Float32Array }
   | { id: number; cmd: 'samplePointsInTissue'; xyz: Float32Array; normals: Float32Array; tissueId: number }
   | { id: number; cmd: 'nodeValues'; tissueId: number }

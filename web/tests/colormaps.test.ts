@@ -23,6 +23,14 @@ describe('colormaps', () => {
     expect(normalizedPositive(-1, 1)).toBe(0);
     expect(normalizedPositive(2, 1)).toBe(1);
   });
+  it('mono — серая шкала от тёмного к светлому', () => {
+    const a = lutColor('mono', 0);
+    const b = lutColor('mono', 1);
+    for (let k = 0; k < 3; k++) expect(a[k]).toBeLessThan(b[k]);
+    const m = lutColor('mono', 0.5);
+    expect(Math.abs(m[0] - m[1])).toBeLessThan(0.03);
+    expect(Math.abs(m[1] - m[2])).toBeLessThan(0.03);
+  });
   it('percentile игнорирует NaN', () => {
     expect(percentile(new Float32Array([0, 1, NaN, 2]), 0.99)).toBeCloseTo(2);
   });

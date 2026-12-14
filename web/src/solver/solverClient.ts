@@ -57,6 +57,8 @@ export class SolverClient {
   tissueSurface(tissueId: number): Promise<Uint32Array> { return this.call({ cmd: 'tissueSurface', tissueId }); }
   outerSurface(): Promise<Uint32Array> { return this.call({ cmd: 'outerSurface' }); }
   samplePoints(xyz: Float32Array): Promise<Float32Array> { const a=xyz.slice(); return this.call({ cmd: 'samplePoints', xyz: a }, [a.buffer]); }
+  roiPointTets(xyz: Float32Array, roiId: number): Promise<Uint32Array> { const a=xyz.slice(); return this.call({ cmd: 'roiPointTets', xyz: a, roiId }, [a.buffer]); }
+  sampleTets(tets: Uint32Array): Promise<Float32Array> { const a=tets.slice(); return this.call({ cmd: 'sampleTets', tets: a }, [a.buffer]); }
   samplePointsEn(xyz: Float32Array, normals: Float32Array): Promise<Float32Array> { const a=xyz.slice(), b=normals.slice(); return this.call({ cmd: 'samplePointsEn', xyz: a, normals: b }, [a.buffer,b.buffer]); }
   version(): Promise<string> { return this.call({ cmd: 'version' }); }
   terminate() { this.worker.terminate(); }

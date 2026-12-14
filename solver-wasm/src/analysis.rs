@@ -444,6 +444,61 @@ fn barycentric(mesh: &Mesh, ti: usize, p: [f64; 3]) -> Option<[f64; 4]> {
     }
 }
 
+pub const NO_TET: u32 = u32::MAX;
+
+fn tet_centroid(mesh: &Mesh, ti: usize) -> [f64; 3] {
+    let tet = mesh.tets[ti];
+    let mut c = [0.0; 3];
+    for &vi in &tet {
+        for k in 0..3 {
+            c[k] += mesh.nodes[vi as usize][k] * 0.25;
+        }
+    }
+    c
+}
+
+/// Maps each point to the tetrahedron of that ROI with the nearest centroid.
+pub fn roi_point_tets(mesh: &Mesh, tet_roi: &[u16], xyz: &[f64], roi_id: u16) -> Vec<u32> {
+    let roi_tets: Vec<(u32, [f64; 3])> = mesh
+        .tets
+        .iter()
+        .enumerate()
+        .filter(|(ti, _)| tet_roi[*ti] == roi_id)
+        .map(|(ti, _)| (ti as u32, tet_centroid(mesh, ti)))
+        .collect();
+    let mut out = vec![NO_TET; xyz.len() / 3];
+    for i in 0..xyz.len() / 3 {
+        let p = [xyz[i * 3], xyz[i * 3 + 1], xyz[i * 3 + 2]];
+        let mut best = f64::INFINITY;
+        let mut best_ti = NO_TET;
+        for &(ti, c) in &roi_tets {
+            let (dx, dy, dz) = (c[0] - p[0], c[1] - p[1], c[2] - p[2]);
+            let d2 = dx * dx + dy * dy + dz * dz;
+            if d2 < best {
+                best = d2;
+                best_ti = ti;
+            }
+        }
+        out[i] = best_ti;
+    }
+    out
+}
+
+/// Samples tetrahedron centroids as stride-4 records [tissue_id, phi, |E|, |J|].
+pub fn sample_tets(mesh: &Mesh, solution: &Solution, tets: &[u32]) -> Vec<f32> {
+    let mut out = vec![f32::NAN; tets.len() * 4];
+    for (i, &ti) in tets.iter().enumerate() {
+        let ti = ti as usize;
+        if ti >= mesh.tets.len() {
+            continue;
+        }
+        let c = tet_centroid(mesh, ti);
+        let s = sample_at_tet(mesh, solution, ti, c);
+        out[i * 4..i * 4 + 4].copy_from_slice(&s[..4]);
+    }
+    out
+}
+
 pub fn sample_point_in_mesh(
     mesh: &Mesh,
     grid: &SpatialGrid,
