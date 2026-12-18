@@ -39,7 +39,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
     let specs = [(f3.xyz, f3.normal, "circle", Some(20.0), None, None), (cz.xyz, cz.normal, "rect", None, Some(25.0), Some(50.0))];
     let mut electrodes = Vec::new();
     for (i, (xyz, n, shape, d, w, h)) in specs.iter().enumerate() {
-        let spec = ElectrodeSelectionSpec { center: *xyz, normal: *n, shape: shape.to_string(), d_mm: *d, w_mm: *w, h_mm: *h, rot_deg: 0.0, tissue_id: None, tissue_ids: Some(vec![1, 7]) };
+        let spec = ElectrodeSelectionSpec { center: *xyz, normal: *n, shape: shape.to_string(), d_mm: *d, w_mm: *w, h_mm: *h, rot_deg: 0.0, tissue_id: None, tissue_ids: Some(vec![1, 7]), mask: None };
         let pairs = select_electrode_faces_weighted(&mesh, &boundary, &spec)?;
         electrodes.push(Electrode { faces: pairs.iter().map(|x| x.0).collect(), weights: Some(pairs.iter().map(|x| x.1).collect()), current_a: if i == 0 { 1e-3 } else { -1e-3 }, bc: ElectrodeBc::Cem { z_ohm_m2: 0.003 } });
     }

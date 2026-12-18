@@ -37,7 +37,7 @@ fn main() -> Result<(), Box<dyn std::error::Error>> {
         let mut electrodes = Vec::new();
         for (i, e) in p.montage.electrodes.iter().enumerate() {
             let lm = manifest.landmarks.iter().find(|x| x.name == e.landmark).unwrap();
-            let spec = ElectrodeSelectionSpec { center: lm.xyz, normal: lm.normal, shape: e.shape.clone(), d_mm: e.d_mm, w_mm: e.w_mm, h_mm: e.h_mm, rot_deg: e.rot_deg, tissue_id: None, tissue_ids: Some(vec![1,7]) };
+            let spec = ElectrodeSelectionSpec { center: lm.xyz, normal: lm.normal, shape: e.shape.clone(), d_mm: e.d_mm, w_mm: e.w_mm, h_mm: e.h_mm, rot_deg: e.rot_deg, tissue_id: None, tissue_ids: Some(vec![1,7]), mask: None };
             let pairs = select_electrode_faces_weighted(&mesh, &boundary, &spec)?;
             let z = if e.contact == "gel" { 0.03 } else { 0.003 };
             electrodes.push(Electrode { faces: pairs.iter().map(|x| x.0).collect(), weights: Some(pairs.iter().map(|x| x.1).collect()), current_a: if i == 0 { 1e-3 } else { -1e-3 }, bc: ElectrodeBc::Cem { z_ohm_m2: z } });

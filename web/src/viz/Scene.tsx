@@ -114,6 +114,7 @@ function Electrode({ index }: { index: 0 | 1 }) {
       </mesh>
     );
   }
+  if (spec.shape === 'custom') return null;
   const rot = spec.rot_deg * Math.PI / 180;
   return (
     <group position={obj.pos} quaternion={obj.q}>

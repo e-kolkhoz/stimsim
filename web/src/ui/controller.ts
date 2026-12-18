@@ -3,6 +3,7 @@ import { decodeShare } from '../core/share';
 import { CONTACT_Z } from '../core/montage';
 import type { ElectrodeSpec, MeshBundle } from '../core/types';
 import { SolverClient } from '../solver/solverClient';
+import { detectElectrodeFaceOverlap } from '../core/electrodeMask';
 import { nearestScalpLandmarks, type ProbeTarget } from './probe';
 import { updateBBox, useStore } from './store';
 
@@ -89,6 +90,7 @@ export function electrodeSelectionSpec(model: MeshBundle, e: ElectrodeSpec) {
     rot_deg: e.rot_deg,
     tissue_ids: model.manifest.tissues.filter((t) => t.role === 'skin').map((t) => t.id),
     tissue_id: skin.id,
+    mask: e.shape === 'custom' ? e.mask : undefined,
   };
 }
 
@@ -151,6 +153,10 @@ async function solveOnce(key: string): Promise<SolveOutcome> {
     const montage = s0.montage;
     const selections = montage.electrodes.map((e) => electrodeSelectionSpec(model, e));
     const pairs = await Promise.all(selections.map((x) => client.selectElectrodeWeighted(x)));
+    const overlap = detectElectrodeFaceOverlap(pairs[0], pairs[1]);
+    if (overlap.hardOverlapFaces > 0) {
+      throw new Error(`Перекрытие электродов на коже (${overlap.hardOverlapFaces} гран.): увеличьте зазор или сместите электрод.`);
+    }
     const areas = await Promise.all(pairs.map((f) => client.electrodeAreaWeighted(f)));
     const electrodes = montage.electrodes.map((e, i) => ({
       faces: Array.from({ length: pairs[i].length / 2 }, (_, j) => Math.round(pairs[i][j * 2])),
@@ -182,6 +188,7 @@ async function solveOnce(key: string): Promise<SolveOutcome> {
           solveMs: out.solveMs,
           initMs: useStore.getState().result.stats?.initMs ?? 0,
           areas,
+          overlapWarning: overlap.touchFaces > 0 ? 'Очень малый зазор между электродами (< 4 мм): возможна утечка по сетке кожи.' : undefined,
         },
         solvedKey: key,
       },

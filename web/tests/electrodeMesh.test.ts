@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import { encodeMaskRle, genRing } from '../src/core/electrodeMask';
 import { buildConformalElectrodeGeometry, electrodeThicknessMm } from '../src/viz/electrodeMesh';
 
 function hemisphere(radius: number, nr = 5, nt = 24) {
@@ -74,6 +75,36 @@ describe('buildConformalElectrodeGeometry', () => {
       expect(pos.getZ(0 + half)).toBeCloseTo(thickness, 5);
       g.dispose();
     }
+  });
+
+
+
+  it('строит custom-кольцо с дыркой, стенками и толщиной контакта', () => {
+    const mesh = flatSheet();
+    const mask = encodeMaskRle(genRing(15, 25));
+    const base = { shape: 'custom' as const, rot_deg: 0, mask };
+    const gel = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 0], [0, 0, 1], { ...base, contact: 'gel' })!;
+    const sponge = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 0], [0, 0, 1], { ...base, contact: 'sponge' })!;
+    expect(gel).not.toBeNull();
+    const pos = gel.getAttribute('position');
+    expect(pos.count).toBeGreaterThan(100);
+    for (let i = 0; i < pos.count * 3; i++) expect(Number.isFinite(pos.array[i])).toBe(true);
+    const half = pos.count / 2;
+    expect(pos.getZ(0)).toBeCloseTo(0, 5);
+    expect(pos.getZ(half)).toBeCloseTo(2, 5);
+    const spos = sponge.getAttribute('position');
+    expect(spos.getZ(spos.count / 2)).toBeCloseTo(10, 5);
+    // Для кольца есть верх/низ плюс боковые стенки внешнего и внутреннего контуров.
+    expect((gel.getIndex()?.count ?? 0) / 3).toBeGreaterThan(2500);
+    gel.dispose();
+    sponge.dispose();
+  });
+
+  it('возвращает null для пустой или отсутствующей custom-маски', () => {
+    const mesh = flatSheet();
+    const empty = encodeMaskRle(new Uint8Array(140 * 140));
+    expect(buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 0], [0, 0, 1], { shape: 'custom', rot_deg: 0, contact: 'gel', mask: empty })).toBeNull();
+    expect(buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 0], [0, 0, 1], { shape: 'custom', rot_deg: 0, contact: 'gel' })).toBeNull();
   });
 
   it('возвращает null вдали от поверхности', () => {

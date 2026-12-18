@@ -130,6 +130,14 @@ pub fn surface_normal_component(
 }
 
 #[derive(Clone, Debug, Deserialize)]
+pub struct ElectrodeMaskSpec {
+    pub w: usize,
+    pub h: usize,
+    pub step_mm: f64,
+    pub rle: String,
+}
+
+#[derive(Clone, Debug, Deserialize)]
 pub struct ElectrodeSelectionSpec {
     pub center: [f64; 3],
     pub normal: [f64; 3],
@@ -142,6 +150,8 @@ pub struct ElectrodeSelectionSpec {
     pub tissue_id: Option<u8>,
     #[serde(default)]
     pub tissue_ids: Option<Vec<u8>>,
+    #[serde(default)]
+    pub mask: Option<ElectrodeMaskSpec>,
 }
 
 fn norm3(a: [f64; 3]) -> f64 {
@@ -150,6 +160,63 @@ fn norm3(a: [f64; 3]) -> f64 {
 fn normalize(a: [f64; 3]) -> [f64; 3] {
     let l = norm3(a);
     [a[0] / l, a[1] / l, a[2] / l]
+}
+
+
+pub fn decode_mask(spec: &ElectrodeMaskSpec) -> Result<(Vec<u8>, f64), FemError> {
+    if spec.w == 0 || spec.h == 0 || spec.w > 512 || spec.h > 512 {
+        return Err(FemError::InvalidElectrode("mask dimensions must be in 1..=512".into()));
+    }
+    if !spec.step_mm.is_finite() || spec.step_mm <= 0.0 || spec.step_mm > 50.0 {
+        return Err(FemError::InvalidElectrode("mask step_mm must be finite and in (0, 50]".into()));
+    }
+    let need = spec.w * spec.h;
+    let mut bits = Vec::with_capacity(need);
+    let mut bit = 0u8;
+    let mut total = 0usize;
+    for token in spec.rle.split(',') {
+        if token.is_empty() || !token.bytes().all(|b| b.is_ascii_digit()) {
+            return Err(FemError::InvalidElectrode("mask RLE contains an invalid token".into()));
+        }
+        let run: usize = token
+            .parse()
+            .map_err(|_| FemError::InvalidElectrode("mask RLE contains an invalid token".into()))?;
+        total = total
+            .checked_add(run)
+            .ok_or_else(|| FemError::InvalidElectrode("mask RLE length overflow".into()))?;
+        if total > need {
+            return Err(FemError::InvalidElectrode("mask RLE length exceeds w*h".into()));
+        }
+        bits.extend(std::iter::repeat(bit).take(run));
+        bit ^= 1;
+    }
+    if total != need {
+        return Err(FemError::InvalidElectrode("mask RLE length must equal w*h".into()));
+    }
+    if !bits.iter().any(|&x| x != 0) {
+        return Err(FemError::InvalidElectrode("mask has no active cells".into()));
+    }
+    let x0 = -0.5 * spec.w as f64 * spec.step_mm;
+    let y0 = -0.5 * spec.h as f64 * spec.step_mm;
+    let mut max_r2 = 0.0f64;
+    for iy in 0..spec.h {
+        for ix in 0..spec.w {
+            if bits[iy * spec.w + ix] == 0 {
+                continue;
+            }
+            let xa = x0 + ix as f64 * spec.step_mm;
+            let ya = y0 + iy as f64 * spec.step_mm;
+            for (x, y) in [
+                (xa, ya),
+                (xa + spec.step_mm, ya),
+                (xa, ya + spec.step_mm),
+                (xa + spec.step_mm, ya + spec.step_mm),
+            ] {
+                max_r2 = max_r2.max(x * x + y * y);
+            }
+        }
+    }
+    Ok((bits, max_r2.sqrt()))
 }
 
 pub fn select_electrode_faces_weighted(
@@ -176,6 +243,20 @@ pub fn select_electrode_faces_weighted(
     let u = normalize(cross(v, n));
     let rot = spec.rot_deg.to_radians();
     let (cr, sr) = (rot.cos(), rot.sin());
+    let custom_mask = if matches!(spec.shape.as_str(), "custom" | "mask") {
+        let m = spec
+            .mask
+            .as_ref()
+            .ok_or_else(|| FemError::InvalidElectrode("custom electrode requires mask".into()))?;
+        Some(decode_mask(m)?)
+    } else {
+        None
+    };
+    let depth_limit = if let Some((_, max_r)) = &custom_mask {
+        15.0_f64.max(max_r * 0.65).min(55.0)
+    } else {
+        15.0
+    };
     let mut out = Vec::new();
     for (fi, f) in boundary.iter().enumerate() {
         let tid = mesh.tet_tissue[f.tet as usize];
@@ -199,7 +280,7 @@ pub fn select_electrode_faces_weighted(
         }
         let dc = sub(c, spec.center);
         let depth = dot(dc, n);
-        if depth.abs() > 15.0 {
+        if depth.abs() > depth_limit {
             continue;
         }
         let verts = [
@@ -247,6 +328,19 @@ pub fn select_electrode_faces_weighted(
                             .h_mm
                             .ok_or_else(|| FemError::InvalidElectrode("rect requires h_mm".into()))?;
                         px.abs() <= w / 2.0 && py.abs() <= h / 2.0
+                    }
+                    "custom" | "mask" => {
+                        let (bits, _) = custom_mask.as_ref().unwrap();
+                        let m = spec.mask.as_ref().unwrap();
+                        let x_origin = -0.5 * m.w as f64 * m.step_mm;
+                        let y_origin = -0.5 * m.h as f64 * m.step_mm;
+                        let fx = (px - x_origin) / m.step_mm;
+                        let fy = (py - y_origin) / m.step_mm;
+                        fx >= 0.0 && fy >= 0.0 && {
+                            let ix = fx.floor() as usize;
+                            let iy = fy.floor() as usize;
+                            ix < m.w && iy < m.h && bits[iy * m.w + ix] != 0
+                        }
                     }
                     other => {
                         return Err(FemError::InvalidElectrode(format!(

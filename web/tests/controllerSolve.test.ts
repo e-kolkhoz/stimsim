@@ -36,8 +36,9 @@ async function setup() {
   vi.resetModules();
   const { useStore } = await import('../src/ui/store');
   const controller = await import('../src/ui/controller');
+  let selectionCalls = 0;
   const client = {
-    selectElectrodeWeighted: vi.fn(async () => new Float64Array([0, 1])),
+    selectElectrodeWeighted: vi.fn(async () => new Float64Array([(selectionCalls++) % 2, 1])),
     electrodeAreaWeighted: vi.fn(async () => 1),
     solve: vi.fn(async () => out(1)),
     sampleTets: vi.fn(), samplePoints: vi.fn(),

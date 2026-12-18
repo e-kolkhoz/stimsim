@@ -111,3 +111,30 @@ tr.roi-selected td { background: #3a321e; }
 
 .probe-link { cursor: pointer; }
 .probe-link:hover { text-decoration: underline; }
+
+.maskback { align-items: center; justify-content: center; padding: 14px; }
+.maskmodal { width: min(920px, calc(100vw - 24px)); max-width: 920px; max-height: calc(100vh - 24px); overflow: auto; padding: 14px; }
+.maskmodal h2 { font-size: 16px; margin: 0 34px 10px 0; }
+.maskmodal h3 { font-size: 12px; margin: 6px 0 5px; color: var(--muted); }
+.masklayout { display: grid; grid-template-columns: 430px minmax(220px, 1fr); gap: 14px; align-items: start; }
+.maskcanvas { width: 420px; height: 420px; max-width: 100%; border: 1px solid #394050; border-radius: 5px; background: #15181f; touch-action: none; cursor: crosshair; }
+.maskmetrics { line-height: 1.35; }
+.maskoverlap { margin-top: 5px; color: #ffd0d0; background: #6c2525; border: 1px solid #a34a4a; border-radius: 4px; padding: 5px 7px; font-size: 11px; }
+.masktools section { border-top: 1px solid var(--border); padding-top: 6px; margin-bottom: 8px; }
+.masktools button.active { border-color: var(--accent); color: #9fc7ff; }
+.masktools input[type='number'] { width: 100%; }
+.maskactions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: 8px; }
+.maskactions button { margin: 0; }
+.maskthumb { width: 56px; height: 56px; border: 1px solid var(--border); border-radius: 4px; background: var(--bg); flex: 0 0 auto; }
+.rot-row { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.rot-row input[type='number'] { width: 64px; flex: 0 0 auto; }
+.rot-row input[type='range'] { flex: 1; min-width: 0; }
+.overlapwarn { color: #ffe6a3; background: #5a4716; border: 1px solid #8a7024; border-radius: 5px; padding: 6px 8px; margin-bottom: 10px; font-size: 11px; }
+
+@media (max-width: 960px) {
+  .maskback { padding: 6px; align-items: flex-start; }
+  .maskmodal { width: calc(100vw - 12px); max-height: calc(100vh - 12px); padding: 10px; }
+  .masklayout { grid-template-columns: 1fr; }
+  .maskcanvas { width: min(420px, calc(100vw - 42px)); height: auto; aspect-ratio: 1; }
+  .maskactions { position: sticky; bottom: 0; background: #1d2129; padding-top: 6px; }
+}

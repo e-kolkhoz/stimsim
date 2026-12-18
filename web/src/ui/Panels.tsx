@@ -1,6 +1,9 @@
+import { useState } from 'react';
+import { encodeMaskRle, maskFromElectrodeSpec } from '../core/electrodeMask';
 import { HF_TRNS_CREST_DEFAULT, signalMetrics } from '../core/signal';
 import type { ElectrodeSpec } from '../core/types';
 import { runSolve } from './controller';
+import { ElectrodeMaskModal, MaskThumbnail } from './ElectrodeMaskModal';
 import { formatProbeReadout } from './probe';
 import { useStore } from './store';
 
@@ -9,6 +12,7 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
   const montage = useStore((s) => s.montage);
   const setMontage = useStore((s) => s.setMontage);
   const area = useStore((s) => s.result.stats?.areas[index]);
+  const [editorOpen, setEditorOpen] = useState(false);
   const e = montage.electrodes[index];
   const update = (patch: Partial<ElectrodeSpec>) => {
     const electrodes = [...montage.electrodes] as typeof montage.electrodes;
@@ -19,6 +23,7 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
   const polarityMark = montage.polarity_swapped ? (index === 0 ? '(−)' : '(+)') : (index === 0 ? '(+)' : '(−)');
   const displayCurrent = montage.mode === 'hf_trns' ? sig.acRms : Math.abs(sig.dc);
   const density = area ? displayCurrent / (area * 1e4) : undefined;
+  const electrodeColor = montage.mode === 'hf_trns' ? '#e58a22' : (index === (montage.polarity_swapped ? 1 : 0) ? '#c93b32' : '#2e67c8');
   return (
     <section className="card">
       <h3>Электрод {index + 1} {polarityMark}</h3>
@@ -40,30 +45,42 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
         </select>
       </label>
       <label>Форма
-        <select value={e.shape} onChange={(x) => update({ shape: x.target.value as 'circle' | 'rect' })}>
+        <select value={e.shape} onChange={(x) => {
+          const shape = x.target.value as ElectrodeSpec['shape'];
+          if (shape === 'custom') {
+            update({ shape, mask: e.mask ?? encodeMaskRle(maskFromElectrodeSpec(e)) });
+            setEditorOpen(true);
+          } else update({ shape });
+        }}>
           <option value="circle">круг</option>
           <option value="rect">прямоугольник</option>
+          <option value="custom">свой (редактор)</option>
         </select>
       </label>
       {e.shape === 'circle' ? (
         <label>Диаметр, мм <input type="number" value={e.d_mm ?? 20} onChange={(x) => update({ d_mm: +x.target.value })} /></label>
-      ) : (
+      ) : e.shape === 'rect' ? (
         <div className="row2">
           <label>Ширина, мм <input type="number" value={e.w_mm ?? 50} onChange={(x) => update({ w_mm: +x.target.value })} /></label>
           <label>Высота, мм <input type="number" value={e.h_mm ?? 50} onChange={(x) => update({ h_mm: +x.target.value })} /></label>
         </div>
-      )}
+      ) : null}
+      <div className="rot-row">
+        {e.shape === 'custom' && <MaskThumbnail spec={e} color={electrodeColor} />}
+        <button onClick={() => setEditorOpen(true)}>Редактор формы…</button>
+      </div>
       <div className="buttons">
         <button onClick={() => update({ shape: 'circle', d_mm: 20 })}>Ø20</button>
         <button onClick={() => update({ shape: 'circle', d_mm: 32 })}>Ø32</button>
         <button onClick={() => update({ shape: 'rect', w_mm: 50, h_mm: 50 })}>50×50</button>
         <button onClick={() => update({ shape: 'rect', w_mm: 25, h_mm: 50 })}>25×50</button>
       </div>
-      <label>Поворот
-        <select value={e.rot_deg} onChange={(x) => update({ rot_deg: +x.target.value })}>
-          <option value={0}>0°</option>
-          <option value={90}>90°</option>
-        </select>
+      <label>Поворот, °
+        <div className="rot-row">
+          <input type="number" min="0" max="360" step="1" value={e.rot_deg} onChange={(x) => update({ rot_deg: Math.max(0, Math.min(360, +x.target.value)) })} />
+          <input type="range" min="0" max="360" step="1" value={e.rot_deg} onChange={(x) => update({ rot_deg: +x.target.value })} />
+        </div>
+        <div className="buttons">{[0, 45, 90, 180].map((x) => <button key={x} onClick={() => update({ rot_deg: x })}>{x}°</button>)}</div>
       </label>
       <label>Контакт
         <select value={e.contact} onChange={(x) => update({ contact: x.target.value as 'sponge' | 'gel' })}>
@@ -76,6 +93,7 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
         {montage.mode === 'tdcs' ? 'I/S' : 'I_rms/S'}: <span className={density && density > 0.3 ? 'dens-red' : density && density > 0.1 ? 'dens-amber' : ''}>{density ? `${density.toFixed(3)} мА/см²` : '—'}</span>
         {montage.mode === 'hf_trns' && area && <><br/>I_peak/S: {(sig.acPeak / (area * 1e4)).toFixed(3)} мА/см²</>}
       </div>
+      {editorOpen && <ElectrodeMaskModal index={index} onClose={() => setEditorOpen(false)} />}
     </section>
   );
 }
@@ -89,6 +107,7 @@ export function LeftPanel() {
   const auto = useStore((s) => s.autoSolve);
   const skinSurface = useStore((s) => s.skinSurface);
   const busy = useStore((s) => s.busySince !== undefined);
+  const overlapWarning = useStore((s) => s.result.stats?.overlapWarning);
   const set = useStore((s) => s.set);
   const k = montage.crest_factor;
   const sig = signalMetrics(montage);
@@ -114,6 +133,7 @@ export function LeftPanel() {
       </section>
       <ElectrodeEditor index={0} />
       <ElectrodeEditor index={1} />
+      {overlapWarning && <div className="overlapwarn">{overlapWarning}</div>}
       <section className="card">
         <h3>Сигнал</h3>
         <label>Режим

@@ -56,7 +56,9 @@ export interface MeshBundle {
   roiSurfaces: Record<string, { verts: Float32Array; tris: Uint32Array; normals?: Float32Array }>;
 }
 
-export type ElectrodeShape = 'circle' | 'rect';
+export type ElectrodeShape = 'circle' | 'rect' | 'custom';
+export interface ElectrodeMask { w: number; h: number; step_mm: number; rle: string; }
+
 export type ContactType = 'sponge' | 'gel';
 
 export interface ElectrodeSpec {
@@ -67,6 +69,7 @@ export interface ElectrodeSpec {
   h_mm?: number;
   rot_deg: number;
   contact: ContactType;
+  mask?: ElectrodeMask;
 }
 
 export interface MontageSpec {
@@ -96,6 +99,7 @@ export interface SolveStats {
   solveMs: number;
   initMs: number;
   areas: number[];
+  overlapWarning?: string;
 }
 
 export interface NearestLandmark {

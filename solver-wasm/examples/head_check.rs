@@ -34,6 +34,7 @@ fn spec(lm: &Landmark, shape: &str, d: Option<f64>, w: Option<f64>, h: Option<f6
         rot_deg: 0.0,
         tissue_id: None,
         tissue_ids: Some(vec![1, 7]),
+        mask: None,
     }
 }
 
