@@ -27,7 +27,7 @@ python3.10 -m venv .venv
 .venv/bin/python tools/mesh_pipeline/build_head_model.py --preset default --res 0.5
 ```
 
-Результат: `web/public/assets/head-v1.1.bin`, `model-head.json` и алиас `model.json`; сферический манифест сохраняется как `model-sphere.json`.
+Результат: `web/public/assets/head-v1.2.bin`, `model-head.json` и алиас `model.json`; сферический манифест сохраняется как `model-sphere.json`.
 
 Допущения модели: рабочее разрешение 1 мм; воздушные полости не мешируются, а остаются отверстиями с однородным условием Неймана (изолятор); ниже среза NYHead добавляется синтетический торс/плечи с изотропной проводимостью 0.30 См/м; все ткани изотропны; кора для рендера берётся из NYHead cortex75K, а не из marching cubes по сетке. Нумерация тканей в CGAL может быть сжатой, поэтому пайплайн восстанавливает исходные ID по центроидам тетраэдров.
 
@@ -35,7 +35,7 @@ python3.10 -m venv .venv
 
 ```bash
 cd solver-wasm
-cargo run --release --example head_check -- ../web/public/assets/head-v1.1.bin ../web/public/assets/model-head.json ../data/work/head_f3cz.json
+cargo run --release --example head_check -- ../web/public/assets/head-v1.2.bin ../web/public/assets/model-head.json ../data/work/head_f3cz.json
 cd ..
 .venv/bin/python tools/mesh_pipeline/compare_leadfield.py
 ```

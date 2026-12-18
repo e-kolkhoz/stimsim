@@ -36,8 +36,8 @@ export function signalMetrics(montage: MontageSpec): SignalMetrics {
   };
 }
 
-export function resultScale(montage: MontageSpec, component: 'dc_signed' | 'dc_abs' | 'ac', acMetric: 'rms' | 'peak' | 'p2p'): number {
+export function resultScale(montage: MontageSpec, component: 'dc_signed' | 'dc_abs' | 'ac' | 'ac_normal', acMetric: 'rms' | 'peak' | 'p2p'): number {
   const s = signalMetrics(montage);
-  if (component === 'ac') return s.scaleAc[acMetric];
+  if (component === 'ac' || component === 'ac_normal') return s.scaleAc[acMetric];
   return Math.abs(s.scaleDc);
 }

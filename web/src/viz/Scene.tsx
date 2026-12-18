@@ -9,7 +9,7 @@ import { useStore } from '../ui/store';
 import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord, unitLabel } from './valueMapping';
 import { lutColor, normalizedPositive, normalizedSigned } from './colormaps';
 import { bboxCenterSize, surfaceGeometry } from './geometry';
-import { buildConformalElectrodeGeometry } from './electrodeMesh';
+import { buildConformalElectrodeGeometry, electrodeThicknessMm } from './electrodeMesh';
 import type { OrbitControls as OrbitControlsImpl } from 'three-stdlib';
 
 function useClippingPlanes() {
@@ -53,7 +53,7 @@ function Surface({ indices, color, opacity, colored, onProbe }: { indices?: Uint
     geometry.setAttribute('color', new THREE.BufferAttribute(arr, 3));
     geometry.attributes.color.needsUpdate = true;
   }, [geometry, colored, nodes, values, en, montage, display]);
-  if (!geometry) return null;
+  if (!geometry || opacity <= 0) return null;
   const click = (e: ThreeEvent<MouseEvent>) => {
     if (!onProbe || e.delta > 4) return;
     if (clipping.some((pl) => pl.distanceToPoint(e.point) < 0)) return;
@@ -100,9 +100,9 @@ function Electrode({ index }: { index: 0 | 1 }) {
     const u = new THREE.Vector3().crossVectors(v, n).normalize();
     const m = new THREE.Matrix4().makeBasis(u, v, n);
     const q = new THREE.Quaternion().setFromRotationMatrix(m);
-    const pos = new THREE.Vector3(...lm.xyz).add(n.clone().multiplyScalar(1.5));
+    const pos = new THREE.Vector3(...lm.xyz).add(n.clone().multiplyScalar(electrodeThicknessMm(spec.contact) / 2));
     return { q, pos, n };
-  }, [lm]);
+  }, [lm, spec.contact]);
   if (!obj || !lm) return null;
   const hf = montage.mode === 'hf_trns';
   const anodeIndex = montage.polarity_swapped ? 1 : 0;
@@ -120,12 +120,12 @@ function Electrode({ index }: { index: 0 | 1 }) {
       <group rotation={[0, 0, rot]}>
         {spec.shape === 'circle' ? (
           <mesh rotation={[Math.PI / 2, 0, 0]}>
-            <cylinderGeometry args={[(spec.d_mm ?? 20) / 2, (spec.d_mm ?? 20) / 2, 3, 48]} />
+            <cylinderGeometry args={[(spec.d_mm ?? 20) / 2, (spec.d_mm ?? 20) / 2, electrodeThicknessMm(spec.contact), 48]} />
             <meshStandardMaterial color={color} roughness={0.45} />
           </mesh>
         ) : (
           <mesh>
-            <boxGeometry args={[spec.w_mm ?? 50, spec.h_mm ?? 50, 3]} />
+            <boxGeometry args={[spec.w_mm ?? 50, spec.h_mm ?? 50, electrodeThicknessMm(spec.contact)]} />
             <meshStandardMaterial color={color} roughness={0.45} />
           </mesh>
         )}
@@ -145,13 +145,13 @@ function planeTexture(
   const s = useStore.getState();
   const nodes = s.model?.nodes;
   if (!nodes || (!s.result.cortexSamples && !nodeValues)) return new THREE.DataTexture(new Uint8Array(4), 1, 1);
-  const signed = display.component === 'dc_signed';
-  const planeDisplay = signed ? { ...display, component: 'dc_abs' as const } : display;
+  const signed = display.component === 'dc_signed' || display.component === 'ac_normal';
+  const planeDisplay = display.component === 'dc_signed' ? { ...display, component: 'dc_abs' as const } : display.component === 'ac_normal' ? { ...display, component: 'ac' as const } : display;
   const tissues = s.model?.manifest.tissues ?? [];
   const scale = sceneScale(s.result, nodes.length / 3, montage, planeDisplay, tissues) ?? 1;
   const cmap = signed ? 'mono' : colorMapFor(display.component);
   const jconv = display.quantity === 'J' && display.jUnit === 'mA_cm2' ? 0.1 : 1;
-  const sigScale = display.component === 'ac' ? planeAcScale(montage, display.acMetric) : Math.abs(planeDcScale(montage));
+  const sigScale = display.component === 'ac' || display.component === 'ac_normal' ? planeAcScale(montage, display.acMetric) : Math.abs(planeDcScale(montage));
   const rgba = new Uint8Array(nu * nv * 4);
   for (let i = 0; i < nu * nv; i++) {
     const tissue = data[i * 4];
@@ -195,13 +195,13 @@ function SlicePlane({ axis }: { axis: 'x' | 'y' | 'z' }) {
   const montage = useStore((s) => s.montage);
   const nodeValues = useStore((s) => s.result.nodeValues);
   const cortexSamples = useStore((s) => s.result.cortexSamples);
-  const solvedKey = useStore((s) => s.result.solvedKey);
+  const result = useStore((s) => s.result);
   const sliceEnabled = display.slices[axis].enabled;
   const offset = display.slices[axis].offset;
   const key = `${axis}:${offset.toFixed(2)}`;
   useEffect(() => {
     if (sliceEnabled) requestPlane(axis);
-  }, [sliceEnabled, offset, axis, solvedKey]);
+  }, [sliceEnabled, offset, axis, result]);
   const data = planeData[key];
   const geom = useMemo(() => {
     const { center, size } = bboxCenterSize(bbox.min, bbox.max);
@@ -245,8 +245,8 @@ function smoothByOneRing(values: Float32Array, tris: Uint32Array, nverts: number
   return out;
 }
 
-function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fallbackColor, probeTarget, renderOrder, visible = true, forcedScale, forceSigma }: {
-  verts: Float32Array; tris: Uint32Array; refNormals?: Float32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; probeTarget?: { kind: 'cortex'; hemisphere: 'L' | 'R' } | { kind: 'roi'; roiKey: string }; renderOrder?: number; visible?: boolean; forcedScale?: number; forceSigma?: number;
+function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fallbackColor, probeTarget, renderOrder, visible = true, forcedScale, forceSigma, highlighted }: {
+  verts: Float32Array; tris: Uint32Array; refNormals?: Float32Array; samples?: Float32Array; stride: 4 | 5; opacity: number; fallbackColor: string; probeTarget?: { kind: 'cortex'; hemisphere: 'L' | 'R' } | { kind: 'roi'; roiKey: string }; renderOrder?: number; visible?: boolean; forcedScale?: number; forceSigma?: number; highlighted?: boolean;
 }) {
   const clipping = useClippingPlanes();
   const geometry = useMemo(() => surfaceGeometry(verts.slice(), tris.slice(), refNormals), [verts, tris, refNormals]);
@@ -284,10 +284,11 @@ function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fal
         : { kind: 'roi', roiKey: probeTarget.roiKey, vertexIndex: vi },
     );
   };
+  if (!visible || opacity <= 0) return null;
   const order = renderOrder ?? (opacity < 0.99 ? 5 : 0);
   return (
     <mesh geometry={geometry} onClick={probeTarget ? click : undefined} visible={visible && opacity > 0} renderOrder={order} frustumCulled={false}>
-      <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 0.99} roughness={0.68} metalness={0.02} clippingPlanes={clipping} side={THREE.DoubleSide} />
+      <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 0.99} roughness={0.68} metalness={0.02} emissive={highlighted ? '#ffd166' : '#000000'} emissiveIntensity={highlighted ? 0.32 : 0} clippingPlanes={clipping} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -299,6 +300,9 @@ function CortexAndRoi() {
   const display = useStore((s) => s.display);
   const roiVisible = useStore((s) => s.roiVisible);
   const cortexVisible = useStore((s) => s.cortexVisible);
+  const hoveredRoiKey = useStore((s) => s.hoveredRoiKey);
+  const selectedRoiKey = useStore((s) => s.selectedRoiKey);
+  const highlightKey = hoveredRoiKey ?? selectedRoiKey;
   const cortexSplit = useMemo(() => {
     const verts = model?.cortexVertsRaw ?? model?.cortexVerts;
     if (!verts || !model?.cortexTris) return null;
@@ -306,8 +310,8 @@ function CortexAndRoi() {
     const right: number[] = [];
     for (let t = 0; t < model.cortexTris.length; t += 3) {
       const a = model.cortexTris[t], b = model.cortexTris[t + 1], c = model.cortexTris[t + 2];
-      const x = (verts[a * 3] + verts[b * 3] + verts[c * 3]) / 3;
-      (x < 0 ? left : right).push(a, b, c);
+      const isLeft = model.cortexLeft ? model.cortexLeft[a] === 1 : (verts[a * 3] + verts[b * 3] + verts[c * 3]) / 3 < 0;
+      (isLeft ? left : right).push(a, b, c);
     }
     return { leftTris: new Uint32Array(left), rightTris: new Uint32Array(right) };
   }, [model]);
@@ -327,11 +331,54 @@ function CortexAndRoi() {
         const roi = model.manifest.rois.find((r) => r.key === key);
         const visible = roiVisible[key] ?? true;
         if (!visible || !surf.verts.length || !surf.tris.length) return null;
-        return <SampledSurface key={key} verts={surf.verts} tris={surf.tris} samples={result.roiSamples?.[key]} stride={4} opacity={1} renderOrder={1} fallbackColor={roi?.color ?? '#8fd0ff'} forcedScale={cortexScale} forceSigma={key === 'corpus_callosum' ? wmSigma : gmSigma} probeTarget={{ kind: 'roi', roiKey: key }} />;
+        const samples = result.roiSamples?.[key];
+        const stride = samples && samples.length === (surf.verts.length / 3) * 5 ? 5 as const : 4 as const;
+        return <SampledSurface key={key} verts={surf.verts} tris={surf.tris} refNormals={surf.normals} samples={samples} stride={stride} opacity={1} renderOrder={1} fallbackColor={roi?.color ?? '#8fd0ff'} forcedScale={cortexScale} forceSigma={key === 'corpus_callosum' ? wmSigma : gmSigma} probeTarget={{ kind: 'roi', roiKey: key }} highlighted={highlightKey === key} />;
       })}
     </>
   );
 }
+
+function CortexRoiOverlay() {
+  const model = useStore((s) => s.model);
+  const display = useStore((s) => s.display);
+  const cortexVisible = useStore((s) => s.cortexVisible);
+  const hoveredRoiKey = useStore((s) => s.hoveredRoiKey);
+  const selectedRoiKey = useStore((s) => s.selectedRoiKey);
+  const clipping = useClippingPlanes();
+  const highlightKey = hoveredRoiKey ?? selectedRoiKey;
+  const geometry = useMemo(() => {
+    if (!model?.cortexTris || !highlightKey || display.cortexOpacity <= 0) return undefined;
+    const roi = model.manifest.rois.find((r) => r.key === highlightKey);
+    if (!roi || (roi.group !== 'cortical' && roi.group !== 'functional')) return undefined;
+    const hemiVisible = roi.hemisphere === 'L' ? cortexVisible.left : roi.hemisphere === 'R' ? cortexVisible.right : (cortexVisible.left || cortexVisible.right);
+    if (!hemiVisible) return undefined;
+    const labels = roi.group === 'functional' ? model.cortexFunctional : model.cortexRoi;
+    const verts = model.cortexVertsRaw ?? model.cortexVerts;
+    if (!labels || !verts) return undefined;
+    const pick = (need: number) => {
+      const out: number[] = [];
+      for (let t = 0; t < model.cortexTris!.length; t += 3) {
+        const a = model.cortexTris![t], b = model.cortexTris![t + 1], c = model.cortexTris![t + 2];
+        const n = (labels[a] === roi.id ? 1 : 0) + (labels[b] === roi.id ? 1 : 0) + (labels[c] === roi.id ? 1 : 0);
+        if (n >= need) out.push(a, b, c);
+      }
+      return out;
+    };
+    let idx = pick(2);
+    if (!idx.length) idx = pick(1);
+    if (!idx.length) return undefined;
+    return surfaceGeometry(verts.slice(), new Uint32Array(idx), model.cortexNormals);
+  }, [model, highlightKey, cortexVisible.left, cortexVisible.right, display.cortexOpacity]);
+  useEffect(() => () => geometry?.dispose(), [geometry]);
+  if (!geometry) return null;
+  return (
+    <mesh geometry={geometry} renderOrder={8} raycast={() => null} frustumCulled={false}>
+      <meshStandardMaterial color="#ffe066" emissive="#ffb703" emissiveIntensity={0.35} transparent opacity={0.38} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={clipping} side={THREE.DoubleSide} />
+    </mesh>
+  );
+}
+
 
 function ProbeMarker() {
   const probe = useStore((s) => s.probe);
@@ -370,6 +417,7 @@ export function Scene({ view }: { view: [number, number, number] | null }) {
       <directionalLight position={[-100, -80, -80]} intensity={0.35} />
       {display.skinOpacity > 0 && <Surface indices={skinSurface} color={skinColor} opacity={display.skinOpacity} />}
       {gmSurface ? <Surface indices={gmSurface} color="#b7b7c8" opacity={display.cortexOpacity} colored onProbe /> : <CortexAndRoi />}
+      {!gmSurface && <CortexRoiOverlay />}
       <Electrode index={0} />
       <Electrode index={1} />
       <SlicePlane axis="x" />

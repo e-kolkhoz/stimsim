@@ -6,7 +6,6 @@ import { SolverClient } from '../solver/solverClient';
 import { nearestScalpLandmarks, type ProbeTarget } from './probe';
 import { updateBBox, useStore } from './store';
 
-let solveSeq = 0;
 let roiSurfaceTets: Record<string, Uint32Array> = {};
 
 let initPromise: Promise<void> | undefined;
@@ -98,19 +97,62 @@ function montageKey() {
   return JSON.stringify(s.montage.electrodes);
 }
 
-export async function runSolve() {
+type SolveOutcome = 'applied' | 'stale' | 'error';
+
+let activeSolve: { key: string; promise: Promise<void> } | undefined;
+let queuedSolveKey: string | undefined;
+let queuedSolveForce = false;
+
+export function runSolve(force = false): Promise<void> {
   const s0 = useStore.getState();
   const key = montageKey();
-  if (!s0.client || !s0.model || s0.result.solvedKey === key) return;
-  const seq = ++solveSeq;
+  if (!s0.client || !s0.model) return Promise.resolve();
+  if (activeSolve) {
+    if (activeSolve.key === key && !force) {
+      queuedSolveKey = undefined;
+      queuedSolveForce = false;
+      return activeSolve.promise;
+    }
+    if (queuedSolveKey !== key) {
+      queuedSolveKey = key;
+      queuedSolveForce = force;
+    } else queuedSolveForce ||= force;
+    return activeSolve.promise;
+  }
+  if (!force && s0.result.solvedKey === key) return Promise.resolve();
+
+  const execution = solveOnce(key);
+  const tracked = execution.then(async (outcome) => {
+    activeSolve = undefined;
+    const queued = queuedSolveKey !== undefined;
+    const queuedForce = queuedSolveForce;
+    queuedSolveKey = undefined;
+    queuedSolveForce = false;
+    if (outcome === 'stale') {
+      const st = useStore.getState();
+      st.set({ result: { ...st.result, solvedKey: undefined }, busySince: undefined });
+    }
+    if (queued) await runSolve(outcome === 'stale' ? true : queuedForce);
+    else if (outcome === 'stale') {
+      useStore.getState().set({ status: 'готово' });
+    }
+  });
+  activeSolve = { key, promise: tracked };
+  return tracked;
+}
+
+async function solveOnce(key: string): Promise<SolveOutcome> {
+  const s0 = useStore.getState();
+  if (!s0.client || !s0.model) return 'error';
   try {
     s0.set({ status: 'расчёт поля…', error: undefined, busySince: performance.now() });
     const client = s0.client;
     const model = s0.model;
-    const selections = s0.montage.electrodes.map((e) => electrodeSelectionSpec(model, e));
+    const montage = s0.montage;
+    const selections = montage.electrodes.map((e) => electrodeSelectionSpec(model, e));
     const pairs = await Promise.all(selections.map((x) => client.selectElectrodeWeighted(x)));
     const areas = await Promise.all(pairs.map((f) => client.electrodeAreaWeighted(f)));
-    const electrodes = s0.montage.electrodes.map((e, i) => ({
+    const electrodes = montage.electrodes.map((e, i) => ({
       faces: Array.from({ length: pairs[i].length / 2 }, (_, j) => Math.round(pairs[i][j * 2])),
       weights: Array.from({ length: pairs[i].length / 2 }, (_, j) => pairs[i][j * 2 + 1]),
       current_a: i === 0 ? 1e-3 : -1e-3,
@@ -118,9 +160,13 @@ export async function runSolve() {
     }));
     const out = await client.solve(JSON.stringify(electrodes));
     const roiKeys = Object.keys(model.roiSurfaces).filter((k) => model.roiSurfaces[k].verts.length);
-    const sampled = await Promise.all(roiKeys.map((k) => (roiSurfaceTets[k] ? client.sampleTets(roiSurfaceTets[k]) : client.samplePoints(model.roiSurfaces[k].verts))));
+    const sampled = await Promise.all(roiKeys.map((k) => {
+      const normals = model.roiSurfaces[k].normals;
+      if (roiSurfaceTets[k] && normals?.length === roiSurfaceTets[k].length * 3) return client.sampleTetsEn(roiSurfaceTets[k], normals);
+      return roiSurfaceTets[k] ? client.sampleTets(roiSurfaceTets[k]) : client.samplePoints(model.roiSurfaces[k].verts);
+    }));
     const roiSamples: Record<string, Float32Array> = Object.fromEntries(roiKeys.map((k, i) => [k, sampled[i]]));
-    if (seq !== solveSeq) return;
+    if (montageKey() !== key) return 'stale';
     useStore.getState().set({
       result: {
         nodeValues: out.nodeValues,
@@ -144,8 +190,10 @@ export async function runSolve() {
       status: 'готово',
       busySince: undefined,
     });
+    return 'applied';
   } catch (e) {
-    if (seq === solveSeq) useStore.getState().set({ error: e instanceof Error ? e.message : String(e), status: 'ошибка', busySince: undefined });
+    useStore.getState().set({ error: e instanceof Error ? e.message : String(e), status: 'ошибка', busySince: undefined });
+    return 'error';
   }
 }
 
@@ -180,24 +228,31 @@ export async function probeAt(x: number, y: number, z: number, target?: ProbeTar
     const eN = arr[o + 4];
     if (!Number.isFinite(tissueId)) return;
     const rid = s.model.cortexRoi?.[target.vertexIndex] ?? 0;
-    const zoneName = rid ? s.model.manifest.rois.find((r) => r.id === rid)?.name_ru : undefined;
+    const fid = s.model.cortexFunctional?.[target.vertexIndex] ?? 0;
+    const roi = rid ? s.model.manifest.rois.find((r) => r.id === rid) : undefined;
+    const froi = fid ? s.model.manifest.rois.find((r) => r.id === fid) : undefined;
     const targetName = target.hemisphere === 'L' ? 'Левое полушарие' : 'Правое полушарие';
     const eN1mA = Number.isFinite(eN) ? eN : undefined;
     const jN1mA = eN1mA !== undefined ? eN1mA * gmSigma : undefined;
-    s.set({ probe: { point: [x, y, z], tissueId, targetName, zoneName, nearestLandmarks, eMag1mA, jMag1mA, eN1mA, jN1mA } });
+    s.set({ selectedRoiKey: undefined, probe: { point: [x, y, z], tissueId, targetName, zoneName: roi?.name_ru, zoneNameEn: roi?.name_en, zoneKey: roi?.key, functionalZoneName: froi?.name_ru, functionalZoneNameEn: froi?.name_en, functionalZoneKey: froi?.key, normalKind: 'cortex', nearestLandmarks, eMag1mA, jMag1mA, eN1mA, jN1mA } });
     return;
   }
 
   if (target?.kind === 'roi' && s.result.roiSamples?.[target.roiKey]) {
     const arr = s.result.roiSamples[target.roiKey];
-    const o = target.vertexIndex * 4;
+    const surf = s.model.roiSurfaces[target.roiKey];
+    const stride = arr.length === (surf.verts.length / 3) * 5 ? 5 : 4;
+    const o = target.vertexIndex * stride;
     const tissueId = arr[o];
     const eMag1mA = arr[o + 2];
+    const eN = stride === 5 ? arr[o + 4] : NaN;
     if (!Number.isFinite(tissueId)) return;
     const sigma = target.roiKey === 'corpus_callosum' ? wmSigma : gmSigma;
     const jMag1mA = eMag1mA * sigma;
     const roi = s.model.manifest.rois.find((r) => r.key === target.roiKey);
-    s.set({ probe: { point: [x, y, z], tissueId, targetName: roi?.name_ru ?? target.roiKey, nearestLandmarks, eMag1mA, jMag1mA } });
+    const eN1mA = Number.isFinite(eN) ? eN : undefined;
+    const jN1mA = eN1mA !== undefined ? eN1mA * sigma : undefined;
+    s.set({ selectedRoiKey: undefined, probe: { point: [x, y, z], tissueId, targetName: roi?.name_ru ?? target.roiKey, zoneKey: target.roiKey, zoneNameEn: roi?.name_en, normalKind: eN1mA !== undefined ? 'envelope' : undefined, nearestLandmarks, eMag1mA, jMag1mA, eN1mA, jN1mA } });
     return;
   }
 
@@ -209,10 +264,11 @@ export async function probeAt(x: number, y: number, z: number, target?: ProbeTar
   }
   if (!Number.isFinite(r.tissueId)) return;
   const roi = r.roiId ? s.model.manifest.rois.find((q) => q.id === Math.round(r.roiId)) : undefined;
+  const froi = r.functionalRoiId ? s.model.manifest.rois.find((q) => q.id === Math.round(r.functionalRoiId ?? 0)) : undefined;
   const tissue = s.model.manifest.tissues.find((t) => t.id === Math.round(r.tissueId));
   const jMag1mA = roi?.key === 'pituitary' ? r.eMag * gmSigma : r.jMag;
   const targetName = target?.kind === 'slice'
     ? (roi ? `Срез · ${roi.name_ru}` : `Срез · ${tissue?.name_ru ?? `ткань ${r.tissueId}`}`)
     : (roi?.name_ru ?? tissue?.name_ru ?? `ткань ${r.tissueId}`);
-  s.set({ probe: { point: [x, y, z], tissueId: r.tissueId, targetName, nearestLandmarks, eMag1mA: r.eMag, jMag1mA } });
+  s.set({ selectedRoiKey: undefined, probe: { point: [x, y, z], tissueId: r.tissueId, targetName, zoneKey: roi?.key, functionalZoneKey: froi?.key, functionalZoneName: froi?.name_ru, functionalZoneNameEn: froi?.name_en, nearestLandmarks, eMag1mA: r.eMag, jMag1mA } });
 }

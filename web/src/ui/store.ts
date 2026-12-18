@@ -37,6 +37,8 @@ interface AppState {
   cortexVisible: { left: boolean; right: boolean };
   roiTableOpen: boolean;
   targetRoi: string;
+  hoveredRoiKey?: string;
+  selectedRoiKey?: string;
   setMontage: (m: MontageSpec) => void;
   setDisplay: (d: Partial<AppState['display']>) => void;
   setSlice: (axis: 'x' | 'y' | 'z', v: Partial<{ enabled: boolean; offset: number }>) => void;

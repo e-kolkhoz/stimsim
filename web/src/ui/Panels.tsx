@@ -17,7 +17,7 @@ function ElectrodeEditor({ index }: { index: 0 | 1 }) {
   };
   const sig = signalMetrics(montage);
   const polarityMark = montage.polarity_swapped ? (index === 0 ? '(−)' : '(+)') : (index === 0 ? '(+)' : '(−)');
-  const displayCurrent = montage.mode === 'hf_trns' ? sig.acPeak : Math.abs(sig.dc);
+  const displayCurrent = montage.mode === 'hf_trns' ? sig.acRms : Math.abs(sig.dc);
   const density = area ? displayCurrent / (area * 1e4) : undefined;
   return (
     <section className="card">
@@ -87,6 +87,8 @@ export function LeftPanel() {
   const presetId = useStore((s) => s.presetId);
   const setStore = useStore((s) => s.set);
   const auto = useStore((s) => s.autoSolve);
+  const skinSurface = useStore((s) => s.skinSurface);
+  const busy = useStore((s) => s.busySince !== undefined);
   const set = useStore((s) => s.set);
   const k = montage.crest_factor;
   const sig = signalMetrics(montage);
@@ -138,7 +140,7 @@ export function LeftPanel() {
         )}
         {montage.mode === 'tdcs' && <button onClick={() => setMontage({ ...montage, polarity_swapped: !montage.polarity_swapped })}>Сменить полярность</button>}
         <label className="check"><input type="checkbox" checked={auto} onChange={(x) => set({ autoSolve: x.target.checked })} /> авто-пересчёт</label>
-        <button className="primary" onClick={runSolve}>Рассчитать</button>
+        <button className="primary" disabled={!skinSurface || busy} onClick={() => runSolve(true)}>Рассчитать</button>
       </section>
       <section className="card">
         <h3>Воспроизводимость</h3>
@@ -198,12 +200,13 @@ export function RightPanel() {
           )}
         </div>
         <label>Компонента
-          <select value={display.component} onChange={(x) => setDisplay({ component: x.target.value as 'dc_signed' | 'dc_abs' | 'ac' })}>
-            <option value="dc_signed">DC знаковая</option><option value="dc_abs">DC модуль</option><option value="ac">AC</option>
+          <select value={display.component} onChange={(x) => setDisplay({ component: x.target.value as 'dc_signed' | 'dc_abs' | 'ac' | 'ac_normal' })}>
+            <option value="dc_signed">DC знаковая (нормаль)</option><option value="dc_abs">DC модуль</option><option value="ac">AC модуль</option><option value="ac_normal">AC нормаль |n|</option>
           </select>
         </label>
-        {display.component === 'dc_signed' && <div className="small">Знак определён только на коре: подкорковые структуры в знаковом режиме нейтральные, их величину показывает «DC модуль».</div>}
-        {display.component === 'ac' && (
+        {display.component === 'dc_signed' && <div className="small">На коре — нормаль к складкам (вход/выход). На мозжечке и подкорке — оценка по сглаженной оболочке (детализация складок недостаточна; не трактуется как возбуждение/торможение).</div>}
+        {display.component === 'ac_normal' && <div className="small">Проекция |E_n| / |J_n| на нормаль (ориентация пирамидных нейронов). Тангенциальные аксоны и дендриты также чувствуют полное поле («AC модуль»); на подкорке — оценка по оболочке.</div>}
+        {(display.component === 'ac' || display.component === 'ac_normal') && (
           <label>AC метрика
             <select value={display.acMetric} onChange={(x) => setDisplay({ acMetric: x.target.value as 'rms' | 'peak' | 'p2p' })}>
               <option value="rms">RMS</option><option value="peak">peak</option><option value="p2p">p2p</option>
@@ -231,18 +234,22 @@ export function RightPanel() {
               return (
                 <>
                   <b>{probe.targetName}</b>
-                  {probe.zoneName && <span className="probe-zone">{probe.zoneName}</span>}
+                  {probe.zoneName && <span className="probe-zone probe-link" onMouseEnter={() => probe.zoneKey && set({ hoveredRoiKey: probe.zoneKey })} onMouseLeave={() => { if (useStore.getState().hoveredRoiKey === probe.zoneKey) set({ hoveredRoiKey: undefined }); }}>{probe.zoneName}{probe.zoneNameEn && <span className="roi-en"> · {probe.zoneNameEn}</span>}</span>}
+                  {!probe.zoneName && probe.zoneNameEn && <span className="probe-zone roi-en probe-link" onMouseEnter={() => probe.zoneKey && set({ hoveredRoiKey: probe.zoneKey })} onMouseLeave={() => { if (useStore.getState().hoveredRoiKey === probe.zoneKey) set({ hoveredRoiKey: undefined }); }}>{probe.zoneNameEn}</span>}
+                  {probe.functionalZoneName && <span className="probe-func probe-link" title="Анатомическое приближение, не индивидуальный функциональный центр" onMouseEnter={() => probe.functionalZoneKey && set({ hoveredRoiKey: probe.functionalZoneKey })} onMouseLeave={() => { if (useStore.getState().hoveredRoiKey === probe.functionalZoneKey) set({ hoveredRoiKey: undefined }); }}>Маска: {probe.functionalZoneName}{probe.functionalZoneNameEn ? ` (${probe.functionalZoneNameEn})` : ''}</span>}
                   {r.mode === 'tdcs' ? (
                     <>
                       <span>|J| (DC/RMS): <b>{fmt(r.jAbs)} {r.jUnitLabel}</b></span>
-                      {r.jSigned !== undefined && <span>J_n: <b className={r.jSigned >= 0 ? 'probe-pos' : 'probe-neg'}>{fmtSigned(r.jSigned)} {r.jUnitLabel}</b> ({r.jSigned >= 0 ? 'вход' : 'выход'})</span>}
+                      {r.jSigned !== undefined && <span>J_n: <b className={r.jSigned >= 0 ? 'probe-pos' : 'probe-neg'}>{fmtSigned(r.jSigned)} {r.jUnitLabel}</b> ({r.jSigned >= 0 ? 'вход' : 'выход'}){probe.normalKind === 'envelope' && <em title="Нормаль к сглаженной оболочке структуры: отражает вход/выход тока через форму, а не ориентацию нейронов"> (по оболочке)</em>}</span>}
                       <span>|E| (DC/RMS): {fmt(r.eAbs)} В/м</span>
-                      {r.eSigned !== undefined && <span>E_n: {fmtSigned(r.eSigned)} В/м</span>}
+                      {r.eSigned !== undefined && <span>E_n: {fmtSigned(r.eSigned)} В/м{probe.normalKind === 'envelope' && <em title="Нормаль к сглаженной оболочке структуры: отражает вход/выход тока через форму, а не ориентацию нейронов"> (по оболочке)</em>}</span>}
                     </>
                   ) : (
                     <>
                       <span>|J| RMS: <b>{fmt(r.jRms)} {r.jUnitLabel}</b> · peak {fmt(r.jPeak)}</span>
                       <span>|E| RMS: {fmt(r.eRms)} В/м · peak {fmt(r.ePeak)}</span>
+                      {r.jNRms !== undefined && <span>|J_n| RMS: <b>{fmt(r.jNRms)} {r.jUnitLabel}</b> · peak {fmt(r.jNPeak!)}{probe.normalKind === 'envelope' && <em> (по оболочке)</em>}</span>}
+                      {r.eNRms !== undefined && <span>|E_n| RMS: {fmt(r.eNRms)} В/м · peak {fmt(r.eNPeak!)}{probe.normalKind === 'envelope' && <em> (по оболочке)</em>}</span>}
                     </>
                   )}
                   {probe.nearestLandmarks.length > 0 && <span className="small">Рядом: {probe.nearestLandmarks.map((l) => `${l.name} (${Math.round(l.distMm)} мм)`).join(', ')}</span>}
@@ -263,7 +270,7 @@ export function RightPanel() {
           </div>
         ))}
         <button onClick={() => setDisplay({ sliceFlip: !display.sliceFlip })}>Перевернуть сторону отсечения</button>
-        <div className="small">В знаковом режиме срез показывает модуль в серой шкале (тёмное — 0, светлое — верх шкалы модуля): нормаль коры в плоскости не определена.</div>
+        <div className="small">В режимах «DC знаковая» и «AC нормаль» плоский срез показывает модуль в серой шкале: нормаль поверхности в плоскости не определена.</div>
       </section>
       {model && model.manifest.rois.length > 0 && (
         <section className="card">
@@ -277,7 +284,7 @@ export function RightPanel() {
             Правое полушарие
           </label>
           {model.manifest.rois.filter((r) => r.group === 'subcortical').map((r) => (
-            <label key={r.key} className="check">
+            <label key={r.key} className="check" title={r.name_en} onMouseEnter={() => set({ hoveredRoiKey: r.key })} onMouseLeave={() => { if (useStore.getState().hoveredRoiKey === r.key) set({ hoveredRoiKey: undefined }); }}>
               <input type="checkbox" checked={roiVisible[r.key] ?? true} onChange={(x) => set({ roiVisible: { ...roiVisible, [r.key]: x.target.checked } })} />
               <span style={{ color: r.color }}>●</span> {r.name_ru}
             </label>

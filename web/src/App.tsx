@@ -45,6 +45,7 @@ export default function App() {
   const stats = useStore((s) => s.result.stats);
   const error = useStore((s) => s.error);
   const solverVersion = useStore((s) => s.solverVersion);
+  const skinSurface = useStore((s) => s.skinSurface);
   const montage = useStore((s) => s.montage);
   const auto = useStore((s) => s.autoSolve);
   const busy = useStore((s) => s.busySince !== undefined);
@@ -57,11 +58,11 @@ export default function App() {
   const montageJson = JSON.stringify(montage);
   const displayJson = JSON.stringify(display);
   useEffect(() => {
-    if (!model || !auto) return;
+    if (!model || !skinSurface || !auto) return;
     window.clearTimeout(timer.current);
     timer.current = window.setTimeout(() => { runSolve(); }, 300);
     return () => window.clearTimeout(timer.current);
-  }, [montageJson, auto, model]);
+  }, [montageJson, auto, model, skinSurface]);
   useEffect(() => {
     if (!model) return;
     const timer = window.setTimeout(() => {
@@ -92,6 +93,7 @@ export default function App() {
               <button onClick={() => setDocPage('about')}>О модели</button>
               <button onClick={() => setDocPage('method')}>Методология</button>
               <a className="btnlink" href="https://github.com/e-kolkhoz/stimsim" target="_blank" rel="noopener noreferrer">GitHub</a>
+              <a className="btnlink boosty" href="https://boosty.to/e-kolkhoz" target="_blank" rel="noopener noreferrer">Boosty</a>
             </div>
             <div className="topbar-group viewbuttons">
               {Object.keys(VIEWS).map((n) => <button key={n} onClick={() => setV(n)}>{n}</button>)}
@@ -107,7 +109,7 @@ export default function App() {
           stimsim {APP_VERSION}{import.meta.env.DEV ? '-dev' : ''}
           {import.meta.env.DEV && <span className="devtag">dev</span>}
           {' '}· model {model?.manifest.model_version ?? '—'} · solver {solverVersion} · {GIT_SHA} · {BUILD_DATE}
-          {' '}· <a href="https://github.com/e-kolkhoz/stimsim" target="_blank" rel="noopener noreferrer">GitHub</a>
+          {' '}· <a href="https://github.com/e-kolkhoz/stimsim" target="_blank" rel="noopener noreferrer">GitHub</a> · <a className="boosty" href="https://boosty.to/e-kolkhoz" target="_blank" rel="noopener noreferrer">Boosty</a>
         </footer>
       </main>
       <div className={`paneldrawer right ${mobileDrawer === 'right' ? 'open' : ''}`}>

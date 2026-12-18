@@ -24,6 +24,8 @@ import scipy.sparse as sp
 import scipy.sparse.csgraph as csg
 from numpy.linalg import inv
 
+from cortical_atlas import extend_atlas
+
 ROOT = Path(__file__).resolve().parents[2]
 RAW = ROOT / "data/raw/nyhead"
 ATLAS = ROOT / "data/raw/atlases"
@@ -795,7 +797,7 @@ def tissue_manifest():
     return out
 
 
-def write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, mesh_info, roi_info):
+def write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, roi_meta):
     sys.path.insert(0, str(Path(__file__).parent))
     from stimsim_bin import write_stimsim_bin
     OUT.mkdir(parents=True, exist_ok=True)
@@ -812,14 +814,14 @@ def write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, me
         "tissues": TISSUES,
         "units": "mm",
         "coordinate_space": "MNI",
-        "pipeline": "build_head_model.py 1.0",
+        "pipeline": "build_head_model.py 1.2",
     }
-    binpath = OUT / "head-v1.1.bin"
+    binpath = OUT / "head-v1.2.bin"
     write_stimsim_bin(binpath, arrays, meta)
     sha = hashlib.sha256(binpath.read_bytes()).hexdigest()
-    rois = [{"id": rid, **meta2} for rid, meta2 in sorted(ROI_META.items())]
+    rois = [{"id": rid, **meta2} for rid, meta2 in sorted(roi_meta.items())]
     doc = {
-        "model_version": "1.1",
+        "model_version": "1.2",
         "name": "Анатомическая модель головы ICBM-NY с синтетическими плечами",
         "source": "New York Head / ICBM-NY: Huang, Parra, Haufe (2016), NeuroImage, doi:10.1016/j.neuroimage.2015.12.019; https://parralab.org/nyhead",
         "license": "NYHead license (permissive, attribution required); ROI atlases Harvard-Oxford и AAL — см. их лицензии",
@@ -830,13 +832,14 @@ def write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, me
         "tissues": tissue_manifest(),
         "landmarks": landmarks_doc["landmarks"],
         "rois": rois,
-        "created_by": f"build_head_model.py 1.0 git:{git_sha()}",
+        "created_by": f"build_head_model.py 1.2 git:{git_sha()}",
         "notes_ru": [
             "Сегментация NYHead даунсэмплирована до 1 мм большинством голосов.",
             "Воздушные полости не мешируются: это отверстия с условием Неймана, физически эквивалентные изолятору.",
             "Ниже среза NYHead добавлен синтетический торс 100 мм с изотропной σ=0.30 См/м.",
             "Все проводимости изотропны и не зависят от частоты.",
             "Поверхность коры взята из NYHead cortex75K без повторного меширования.",
+            "Функциональные маски — анатомические приближения, перекрывающие основную разметку.",
         ],
     }
     mpath = OUT / "model-head.json"
@@ -847,12 +850,13 @@ def write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, me
     return {"bin": str(binpath), "manifest": str(mpath), "sha256": sha, "size_mb": size_mb}
 
 
-def quality_roi_volumes(points, tets, tet_roi):
+def quality_roi_volumes(points, tets, tet_roi, tet_functional, roi_meta):
     v = points[tets]
     vol = np.abs(np.einsum("ij,ij->i", np.cross(v[:, 1] - v[:, 0], v[:, 2] - v[:, 0]), v[:, 3] - v[:, 0]) / 6.0)
     out = {}
-    for rid, meta in sorted(ROI_META.items()):
-        out[meta["key"]] = float(vol[tet_roi == rid].sum() / 1000.0)  # мм^3 -> мл
+    for rid, meta in sorted(roi_meta.items()):
+        ids = tet_functional if meta["group"] == "functional" else tet_roi
+        out[meta["key"]] = float(vol[ids == rid].sum() / 1000.0)  # мм^3 -> мл
     return out
 
 
@@ -869,15 +873,16 @@ def main():
     points, tets, tet_tissue, mesh_info = stage_mesh(labels, affine, args.res, args.preset, args.force)
     roi_vol, roi_info = stage_roi_volume(labels, affine, args.res, args.force)
     tet_roi, centroids = assign_tet_roi(points, tets, tet_tissue, roi_vol, affine)
-    roi_vols = quality_roi_volumes(points, tets, tet_roi)
+    surfaces = stage_surfaces(labels, affine, roi_vol, args.res, args.force)
+    roi_meta = extend_atlas(RAW, ATLAS, ROI_META, surfaces, tet_roi, centroids, tet_tissue, affine, sample_nn)
+    roi_vols = quality_roi_volumes(points, tets, tet_roi, surfaces["tet_functional"], roi_meta)
     # Санити характерных объёмов.
     for key, lo, hi in [("amygdala_L", 0.5, 3.0), ("hippocampus_L", 2.0, 5.5), ("thalamus_L", 4.0, 10.0), ("brainstem", 15.0, 40.0)]:
         val = roi_vols.get(key, 0.0)
         if not (lo <= val <= hi):
             log(f"WARNING ROI {key} volume={val:.2f} мл вне ожидаемого {lo}..{hi}: проверить affine")
-    surfaces = stage_surfaces(labels, affine, roi_vol, args.res, args.force)
     landmarks_doc = stage_landmarks(points, tets, labels, affine, args.res, args.force)
-    outinfo = write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, mesh_info, roi_info)
+    outinfo = write_outputs(points, tets, tet_tissue, tet_roi, surfaces, landmarks_doc, roi_meta)
     report = {
         "preset": args.preset,
         "res": args.res,

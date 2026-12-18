@@ -30,6 +30,7 @@ async function handle(req: WorkerRequest): Promise<any> {
     cortexNormals = req.cortexNormals ?? null;
     solver = new Solver(req.nodes, req.tets, req.tetTissue, req.tissueSigma);
     if (req.tetRoi) solver.set_tet_roi(req.tetRoi);
+    if (req.tetFunctional) solver.set_tet_functional(req.tetFunctional);
     return { initMs: performance.now() - t0, solverVersion: solver_version() };
   }
   if (!solver) throw new Error('Солвер не инициализирован');
@@ -70,6 +71,7 @@ async function handle(req: WorkerRequest): Promise<any> {
         jMag: a[3],
         e: [a[4], a[5], a[6]],
         roiId: a[7],
+        functionalRoiId: a[8] ?? 0,
       };
     }
     case 'roiStats':
@@ -84,6 +86,8 @@ async function handle(req: WorkerRequest): Promise<any> {
       return solver.roi_point_tets(Float64Array.from(req.xyz), req.roiId);
     case 'sampleTets':
       return solver.sample_tets(req.tets);
+    case 'sampleTetsEn':
+      return solver.sample_tets_en(req.tets, req.normals);
     case 'samplePointsEn':
       return solver.sample_points_en(Float64Array.from(req.xyz), Float64Array.from(req.normals));
     case 'samplePointsInTissue':

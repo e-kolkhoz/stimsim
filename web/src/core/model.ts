@@ -19,11 +19,12 @@ export async function loadModel(base = import.meta.env.BASE_URL + 'assets/'): Pr
   for (const t of manifest.tissues) tissueSigma[t.id] = t.sigma;
   const roiSurfaces: MeshBundle['roiSurfaces'] = {};
   for (const [name, arr] of Object.entries(parsed.arrays)) {
-    const m = name.match(/^roi_surf_(.+)_(verts|tris)$/);
+    const m = name.match(/^roi_surf_(.+)_(verts|tris|normals)$/);
     if (m) {
       roiSurfaces[m[1]] ??= { verts: new Float32Array(), tris: new Uint32Array() };
       if (m[2] === 'verts') roiSurfaces[m[1]].verts = arr as Float32Array;
-      else roiSurfaces[m[1]].tris = arr as Uint32Array;
+      else if (m[2] === 'tris') roiSurfaces[m[1]].tris = arr as Uint32Array;
+      else roiSurfaces[m[1]].normals = arr as Float32Array;
     }
   }
   return {
@@ -34,6 +35,9 @@ export async function loadModel(base = import.meta.env.BASE_URL + 'assets/'): Pr
     cortexTris: parsed.arrays.cortex_tris as Uint32Array | undefined,
     cortexNormals: parsed.arrays.cortex_normals as Float32Array | undefined,
     cortexRoi: parsed.arrays.cortex_roi as Uint16Array | undefined,
+    tetFunctional: parsed.arrays.tet_functional as Uint16Array | undefined,
+    cortexFunctional: parsed.arrays.cortex_functional as Uint16Array | undefined,
+    cortexLeft: parsed.arrays.cortex_left as Uint8Array | undefined,
     roiSurfaces,
   };
 }

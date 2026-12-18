@@ -28,6 +28,18 @@ export function nodeScalarValues(
     }
     return out;
   }
+  if (display.component === 'ac_normal') {
+    if (!surfaceEn) return out;
+    const scaleN = sig.scaleAc[display.acMetric];
+    for (let i = 0; i < nNodes; i++) {
+      const en = surfaceEn[i];
+      if (Number.isFinite(en)) {
+        const base = display.quantity === 'E' ? en : en * gmSigma;
+        out[i] = Math.abs(base) * scaleN * jconv;
+      }
+    }
+    return out;
+  }
   const scale = display.component === 'ac' ? sig.scaleAc[display.acMetric] : Math.abs(sig.scaleDc);
   for (let i = 0; i < nNodes; i++) {
     const v = nodeValues[i * 3 + qidx];
@@ -52,16 +64,17 @@ export function sampleScalars(
     const j = samples[i * stride + 3];
     const en = stride === 5 ? samples[i * stride + 4] : Math.abs(e);
     let v: number;
-    if (display.component === 'dc_signed') {
+    if (display.component === 'dc_signed' || display.component === 'ac_normal') {
       if (display.quantity === 'E') v = en;
       else {
         const tissue = Math.round(samples[i * stride]);
         const sigma = forceSigma ?? tissues.find((t) => t.id === tissue)?.sigma ?? 1;
         v = en * sigma;
       }
+      if (display.component === 'ac_normal') v = Math.abs(v);
     } else if (display.quantity === 'E') v = e;
     else v = forceSigma !== undefined ? e * forceSigma : j;
-    const scale = display.component === 'ac' ? m.scaleAc[display.acMetric] : display.component === 'dc_signed' ? m.scaleDc : Math.abs(m.scaleDc);
+    const scale = display.component === 'ac' || display.component === 'ac_normal' ? m.scaleAc[display.acMetric] : display.component === 'dc_signed' ? m.scaleDc : Math.abs(m.scaleDc);
     out[i] = v * scale * jconv;
   }
   return out;
@@ -90,8 +103,9 @@ export function sceneScale(
 }
 
 export function surfaceColorCoord(v: number, scale: number, component: Display['component'], hasNormal: boolean): number {
-  if (component !== 'dc_signed') return normalizedPositive(Math.abs(v), scale);
-  return hasNormal ? normalizedSigned(v, scale) : 0.5;
+  if (component === 'dc_signed') return hasNormal ? normalizedSigned(v, scale) : 0.5;
+  if (component === 'ac_normal') return hasNormal ? normalizedPositive(Math.abs(v), scale) : 0;
+  return normalizedPositive(Math.abs(v), scale);
 }
 
 export function colorMapFor(component: Display['component']): 'diverging' | 'sequential' | 'warm' {

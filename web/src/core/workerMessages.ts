@@ -1,5 +1,5 @@
 export type WorkerRequest =
-  | { id: number; cmd: 'init'; nodes: Float32Array; tets: Uint32Array; tetTissue: Uint8Array; tissueSigma: Float32Array; gmTissue: number; cortexXyz?: Float32Array; cortexNormals?: Float32Array; tetRoi?: Uint16Array }
+  | { id: number; cmd: 'init'; nodes: Float32Array; tets: Uint32Array; tetTissue: Uint8Array; tissueSigma: Float32Array; gmTissue: number; cortexXyz?: Float32Array; cortexNormals?: Float32Array; tetRoi?: Uint16Array; tetFunctional?: Uint16Array }
   | { id: number; cmd: 'selectElectrode'; spec: unknown }
   | { id: number; cmd: 'selectElectrodeWeighted'; spec: unknown }
   | { id: number; cmd: 'electrodeAreaWeighted'; pairs: Float64Array }
@@ -12,6 +12,7 @@ export type WorkerRequest =
   | { id: number; cmd: 'samplePoints'; xyz: Float32Array }
   | { id: number; cmd: 'roiPointTets'; xyz: Float32Array; roiId: number }
   | { id: number; cmd: 'sampleTets'; tets: Uint32Array }
+  | { id: number; cmd: 'sampleTetsEn'; tets: Uint32Array; normals: Float32Array }
   | { id: number; cmd: 'samplePointsEn'; xyz: Float32Array; normals: Float32Array }
   | { id: number; cmd: 'samplePointsInTissue'; xyz: Float32Array; normals: Float32Array; tissueId: number }
   | { id: number; cmd: 'nodeValues'; tissueId: number }
@@ -44,4 +45,5 @@ export interface SamplePointResult {
   jMag: number;
   e: [number, number, number];
   roiId: number;
+  functionalRoiId?: number;
 }

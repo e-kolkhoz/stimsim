@@ -39,7 +39,7 @@ fn spec(lm: &Landmark, shape: &str, d: Option<f64>, w: Option<f64>, h: Option<f6
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let args: Vec<String> = std::env::args().collect();
-    let bin_path = args.get(1).map(String::as_str).unwrap_or("../web/public/assets/head-v1.1.bin");
+    let bin_path = args.get(1).map(String::as_str).unwrap_or("../web/public/assets/head-v1.2.bin");
     let manifest_path = args.get(2).map(String::as_str).unwrap_or("../web/public/assets/model-head.json");
     let out_path = args.get(3).map(String::as_str).unwrap_or("../data/work/head_f3cz.json");
     let bin = StimsimBin::open(bin_path)?;

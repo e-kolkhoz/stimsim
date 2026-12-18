@@ -1,7 +1,7 @@
 use crate::analysis::{
     extract_tissue_surface, node_values_in_tissue, prepare_tissue_points, roi_point_tets as roi_point_tets_core,
     sample_plane_in_mesh, sample_point_in_mesh, sample_points_in_mesh, sample_points_in_tissue,
-    sample_prepared_tissue_points, sample_tets as sample_tets_core,
+    sample_prepared_tissue_points, sample_tets as sample_tets_core, sample_tets_en as sample_tets_en_core,
     select_electrode_faces as select_faces_core, surface_normal_component as surface_en_core,
     ElectrodeSelectionSpec, PreparedTissuePoint, SpatialGrid,
 };
@@ -24,6 +24,7 @@ pub struct Solver {
     grid: SpatialGrid,
     solution: Option<Solution>,
     tet_roi: Option<Vec<u16>>,
+    tet_functional: Option<Vec<u16>>,
     cortex_prepared: Option<(u8, Vec<PreparedTissuePoint>)>,
 }
 
@@ -81,6 +82,7 @@ impl Solver {
             grid,
             solution: None,
             tet_roi: None,
+            tet_functional: None,
             cortex_prepared: None,
         })
     }
@@ -200,17 +202,21 @@ impl Solver {
         Ok(surface_en_core(&self.mesh, solution, surface))
     }
 
-    /// [tissue_id, phi, |E|, |J|, Ex, Ey, Ez, roi_id], NaN outside the mesh.
+    /// [tissue_id, phi, |E|, |J|, Ex, Ey, Ez, roi_id, functional_roi_id], NaN outside the mesh.
     pub fn sample_point(&self, x: f64, y: f64, z: f64) -> Result<Vec<f32>, JsError> {
         let solution = self
             .solution
             .as_ref()
             .ok_or_else(|| JsError::new("solve has not been run"))?;
-        let mut out = sample_point_in_mesh(&self.mesh, &self.grid, solution, x, y, z);
+        let arr = sample_point_in_mesh(&self.mesh, &self.grid, solution, x, y, z);
+        let mut out = arr.to_vec();
         if let Some((ti, _)) = self.grid.locate(&self.mesh, [x, y, z]) {
             out[7] = self.tet_roi.as_ref().map(|roi| roi[ti] as f32).unwrap_or(0.0);
+            out.push(self.tet_functional.as_ref().map(|roi| roi[ti] as f32).unwrap_or(0.0));
+        } else {
+            out.push(0.0);
         }
-        Ok(out.to_vec())
+        Ok(out)
     }
 
     /// Flat triangle indices [a,b,c] of the whole outer boundary.
@@ -230,16 +236,26 @@ impl Solver {
         Ok(())
     }
 
+    pub fn set_tet_functional(&mut self, tet_functional: &[u16]) -> Result<(), JsError> {
+        if tet_functional.len() != self.mesh.tets.len() {
+            return Err(JsError::new("tet_functional length must equal number of tets"));
+        }
+        self.tet_functional = Some(tet_functional.to_vec());
+        Ok(())
+    }
+
     /// For each ROI id: [roi_id, mean, p95, p99, max], absent ids are NaN.
     pub fn roi_stats_all(&self, quantity: &str) -> Result<Vec<f32>, JsError> {
         let solution = self.solution.as_ref().ok_or_else(|| JsError::new("solve has not been run"))?;
         let roi = self.tet_roi.as_ref().ok_or_else(|| JsError::new("tet_roi is not set"))?;
-        let max_id = roi.iter().copied().max().unwrap_or(0) as usize;
+        let functional_max = self.tet_functional.as_ref().and_then(|x| x.iter().copied().max()).unwrap_or(0) as usize;
+        let max_id = (roi.iter().copied().max().unwrap_or(0) as usize).max(functional_max);
         let mut out = vec![f32::NAN; (max_id + 1) * 5];
         let mut vals: Vec<Vec<(f64, f64)>> = vec![Vec::new(); max_id + 1];
         for (ti, tet) in self.mesh.tets.iter().enumerate() {
             let rid = roi[ti] as usize;
-            if rid == 0 { continue; }
+            let fid = self.tet_functional.as_ref().map(|x| x[ti] as usize).unwrap_or(0);
+            if rid == 0 && fid == 0 { continue; }
             let v0 = self.mesh.nodes[tet[0] as usize];
             let v1 = self.mesh.nodes[tet[1] as usize];
             let v2 = self.mesh.nodes[tet[2] as usize];
@@ -257,7 +273,8 @@ impl Solver {
             let e = solution.e_tet[ti];
             let em = (e[0]*e[0]+e[1]*e[1]+e[2]*e[2]).sqrt();
             let val = if quantity == "J" { em * self.mesh.tet_sigma[ti] } else { em };
-            vals[rid].push((val, vol));
+            if rid != 0 { vals[rid].push((val, vol)); }
+            if fid != 0 && fid != rid { vals[fid].push((val, vol)); }
         }
         for rid in 1..=max_id {
             let items = &mut vals[rid];
@@ -307,6 +324,18 @@ impl Solver {
             .as_ref()
             .ok_or_else(|| JsError::new("solve has not been run"))?;
         Ok(sample_tets_core(&self.mesh, solution, tets))
+    }
+
+    /// N records [tissue_id, phi, |E|, |J|, E_n] for tetrahedron centroids.
+    pub fn sample_tets_en(&self, tets: &[u32], normals: &[f32]) -> Result<Vec<f32>, JsError> {
+        let solution = self
+            .solution
+            .as_ref()
+            .ok_or_else(|| JsError::new("solve has not been run"))?;
+        if normals.len() != tets.len() * 3 {
+            return Err(JsError::new("normals length must equal tets length times 3"));
+        }
+        Ok(sample_tets_en_core(&self.mesh, solution, tets, normals))
     }
 
     /// N records [tissue_id, phi, |E|, |J|, E_n] for supplied unit normals.

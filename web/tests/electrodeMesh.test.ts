@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { buildConformalElectrodeGeometry } from '../src/viz/electrodeMesh';
+import { buildConformalElectrodeGeometry, electrodeThicknessMm } from '../src/viz/electrodeMesh';
 
 function hemisphere(radius: number, nr = 5, nt = 24) {
   const verts: number[] = [0, 0, radius];
@@ -23,11 +23,26 @@ function hemisphere(radius: number, nr = 5, nt = 24) {
   return { nodes: new Float32Array(verts), indices: new Uint32Array(idx) };
 }
 
+
+function flatSheet() {
+  const nodes: number[] = [];
+  const indices: number[] = [];
+  for (let y = 0; y <= 2; y++) for (let x = 0; x <= 2; x++) nodes.push(-30 + 30 * x, -30 + 30 * y, 0);
+  const id = (x: number, y: number) => y * 3 + x;
+  for (let y = 0; y < 2; y++) {
+    for (let x = 0; x < 2; x++) {
+      const a = id(x, y), b = id(x + 1, y), c = id(x + 1, y + 1), d = id(x, y + 1);
+      indices.push(a, b, c, a, c, d);
+    }
+  }
+  return { nodes: new Float32Array(nodes), indices: new Uint32Array(indices) };
+}
+
 describe('buildConformalElectrodeGeometry', () => {
   it('строит конечную замкнутую геометрию на сферической коже', () => {
     const r = 90;
     const mesh = hemisphere(r);
-    const g = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, r], [0, 0, 1], { shape: 'circle', d_mm: 20, rot_deg: 0 });
+    const g = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, r], [0, 0, 1], { shape: 'circle', d_mm: 20, rot_deg: 0, contact: 'sponge' });
     expect(g).not.toBeNull();
     const pos = g!.getAttribute('position');
     expect(pos.count).toBeGreaterThan(100);
@@ -45,9 +60,25 @@ describe('buildConformalElectrodeGeometry', () => {
     g!.dispose();
   });
 
+  it('кладёт низ на плоскую кожу и поднимает верх на толщину контакта', () => {
+    expect(electrodeThicknessMm('gel')).toBe(2);
+    expect(electrodeThicknessMm('sponge')).toBe(10);
+    const mesh = flatSheet();
+    const base = { shape: 'circle' as const, d_mm: 20, rot_deg: 0 };
+    const gel = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 0], [0, 0, 1], { ...base, contact: 'gel' })!;
+    const sponge = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 0], [0, 0, 1], { ...base, contact: 'sponge' })!;
+    for (const [g, thickness] of [[gel, 2], [sponge, 10]] as const) {
+      const pos = g.getAttribute('position');
+      const half = pos.count / 2;
+      for (let i = 0; i < half; i++) expect(pos.getZ(i)).toBeCloseTo(0, 5);
+      expect(pos.getZ(0 + half)).toBeCloseTo(thickness, 5);
+      g.dispose();
+    }
+  });
+
   it('возвращает null вдали от поверхности', () => {
     const mesh = hemisphere(90);
-    const g = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 500], [0, 0, 1], { shape: 'circle', d_mm: 20, rot_deg: 0 });
+    const g = buildConformalElectrodeGeometry(mesh.nodes, mesh.indices, [0, 0, 500], [0, 0, 1], { shape: 'circle', d_mm: 20, rot_deg: 0, contact: 'sponge' });
     expect(g).toBeNull();
   });
 });

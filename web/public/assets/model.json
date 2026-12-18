@@ -1,10 +1,10 @@
 {
-  "model_version": "1.1",
+  "model_version": "1.2",
   "name": "Анатомическая модель головы ICBM-NY с синтетическими плечами",
   "source": "New York Head / ICBM-NY: Huang, Parra, Haufe (2016), NeuroImage, doi:10.1016/j.neuroimage.2015.12.019; https://parralab.org/nyhead",
   "license": "NYHead license (permissive, attribution required); ROI atlases Harvard-Oxford и AAL — см. их лицензии",
-  "mesh": "head-v1.1.bin",
-  "sha256": "986e3649c045be3c6eb4cab37dc63f0efc0fc8a840f6f839f09eba1007e01dd6",
+  "mesh": "head-v1.2.bin",
+  "sha256": "1ce83ace696ed1847965f301e43ab93696614bd18dd585b8c3b11e7d25d516ee",
   "n_nodes": 169786,
   "n_tets": 952028,
   "tissues": [
@@ -3564,7 +3564,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "L",
-      "color": "#3ba7ff"
+      "color": "#3ba7ff",
+      "name_en": "Left Middle Frontal Gyrus (DLPFC proxy)"
     },
     {
       "id": 2,
@@ -3573,7 +3574,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "R",
-      "color": "#3ba7ff"
+      "color": "#3ba7ff",
+      "name_en": "Right Middle Frontal Gyrus (DLPFC proxy)"
     },
     {
       "id": 3,
@@ -3582,7 +3584,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "L",
-      "color": "#58d68d"
+      "color": "#58d68d",
+      "name_en": "Left Precentral Gyrus"
     },
     {
       "id": 4,
@@ -3591,7 +3594,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "R",
-      "color": "#58d68d"
+      "color": "#58d68d",
+      "name_en": "Right Precentral Gyrus"
     },
     {
       "id": 5,
@@ -3600,7 +3604,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "L",
-      "color": "#8e6ee8"
+      "color": "#8e6ee8",
+      "name_en": "Left Superior Frontal Gyrus"
     },
     {
       "id": 6,
@@ -3609,7 +3614,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "R",
-      "color": "#8e6ee8"
+      "color": "#8e6ee8",
+      "name_en": "Right Superior Frontal Gyrus"
     },
     {
       "id": 7,
@@ -3618,7 +3624,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "L",
-      "color": "#e887c5"
+      "color": "#e887c5",
+      "name_en": "Left Frontal Orbital Cortex + Frontal Medial Cortex"
     },
     {
       "id": 8,
@@ -3627,7 +3634,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "R",
-      "color": "#e887c5"
+      "color": "#e887c5",
+      "name_en": "Right Frontal Orbital Cortex + Frontal Medial Cortex"
     },
     {
       "id": 9,
@@ -3636,7 +3644,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "L",
-      "color": "#f0b35e"
+      "color": "#f0b35e",
+      "name_en": "Left Frontal Pole"
     },
     {
       "id": 10,
@@ -3645,7 +3654,8 @@
       "group": "cortical",
       "source": "Harvard-Oxford cortical",
       "hemisphere": "R",
-      "color": "#f0b35e"
+      "color": "#f0b35e",
+      "name_en": "Right Frontal Pole"
     },
     {
       "id": 11,
@@ -3654,7 +3664,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "L",
-      "color": "#ff5533"
+      "color": "#ff5533",
+      "name_en": "Left Amygdala"
     },
     {
       "id": 12,
@@ -3663,7 +3674,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "R",
-      "color": "#ff5533"
+      "color": "#ff5533",
+      "name_en": "Right Amygdala"
     },
     {
       "id": 13,
@@ -3672,7 +3684,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "L",
-      "color": "#e8c33a"
+      "color": "#e8c33a",
+      "name_en": "Left Hippocampus"
     },
     {
       "id": 14,
@@ -3681,7 +3694,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "R",
-      "color": "#e8c33a"
+      "color": "#e8c33a",
+      "name_en": "Right Hippocampus"
     },
     {
       "id": 15,
@@ -3690,7 +3704,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "L",
-      "color": "#42d4f4"
+      "color": "#42d4f4",
+      "name_en": "Left Thalamus"
     },
     {
       "id": 16,
@@ -3699,7 +3714,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "R",
-      "color": "#42d4f4"
+      "color": "#42d4f4",
+      "name_en": "Right Thalamus"
     },
     {
       "id": 17,
@@ -3708,7 +3724,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "L",
-      "color": "#b278e8"
+      "color": "#b278e8",
+      "name_en": "Left Caudate nucleus"
     },
     {
       "id": 18,
@@ -3717,7 +3734,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "R",
-      "color": "#b278e8"
+      "color": "#b278e8",
+      "name_en": "Right Caudate nucleus"
     },
     {
       "id": 19,
@@ -3726,7 +3744,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "L",
-      "color": "#7ee86e"
+      "color": "#7ee86e",
+      "name_en": "Left Putamen"
     },
     {
       "id": 20,
@@ -3735,7 +3754,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "R",
-      "color": "#7ee86e"
+      "color": "#7ee86e",
+      "name_en": "Right Putamen"
     },
     {
       "id": 21,
@@ -3744,7 +3764,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "L",
-      "color": "#e87e7e"
+      "color": "#e87e7e",
+      "name_en": "Left Globus pallidus"
     },
     {
       "id": 22,
@@ -3753,7 +3774,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "R",
-      "color": "#e87e7e"
+      "color": "#e87e7e",
+      "name_en": "Right Globus pallidus"
     },
     {
       "id": 23,
@@ -3762,7 +3784,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "L",
-      "color": "#f49ac1"
+      "color": "#f49ac1",
+      "name_en": "Left Nucleus accumbens"
     },
     {
       "id": 24,
@@ -3771,7 +3794,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "R",
-      "color": "#f49ac1"
+      "color": "#f49ac1",
+      "name_en": "Right Nucleus accumbens"
     },
     {
       "id": 25,
@@ -3780,7 +3804,8 @@
       "group": "subcortical",
       "source": "Harvard-Oxford subcortical",
       "hemisphere": "",
-      "color": "#ffffff"
+      "color": "#ffffff",
+      "name_en": "Brainstem"
     },
     {
       "id": 26,
@@ -3789,7 +3814,8 @@
       "group": "subcortical",
       "source": "AAL3",
       "hemisphere": "",
-      "color": "#ff9f1c"
+      "color": "#ff9f1c",
+      "name_en": "Cerebellum"
     },
     {
       "id": 27,
@@ -3798,7 +3824,8 @@
       "group": "subcortical",
       "source": "FSL OMM-1",
       "hemisphere": "",
-      "color": "#f56a9a"
+      "color": "#f56a9a",
+      "name_en": "Hypothalamus"
     },
     {
       "id": 28,
@@ -3807,7 +3834,8 @@
       "group": "subcortical",
       "source": "FSL OMM-1 (турецкое седло)",
       "hemisphere": "",
-      "color": "#ff7eb6"
+      "color": "#ff7eb6",
+      "name_en": "Pituitary gland"
     },
     {
       "id": 29,
@@ -3816,15 +3844,897 @@
       "group": "subcortical",
       "source": "Talairach ∩ WM",
       "hemisphere": "",
-      "color": "#e6de9c"
+      "color": "#e6de9c",
+      "name_en": "Corpus callosum"
+    },
+    {
+      "id": 30,
+      "key": "insula_L",
+      "name_ru": "Островковая кора (лев.)",
+      "name_en": "Left Insular Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 31,
+      "key": "insula_R",
+      "name_ru": "Островковая кора (прав.)",
+      "name_en": "Right Insular Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 32,
+      "key": "ifg_tri_L",
+      "name_ru": "Нижняя лобная извилина, треугольная часть (лев.)",
+      "name_en": "Left Inferior Frontal Gyrus, pars triangularis",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 33,
+      "key": "ifg_tri_R",
+      "name_ru": "Нижняя лобная извилина, треугольная часть (прав.)",
+      "name_en": "Right Inferior Frontal Gyrus, pars triangularis",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 34,
+      "key": "ifg_oper_L",
+      "name_ru": "Нижняя лобная извилина, покрышечная часть (лев.)",
+      "name_en": "Left Inferior Frontal Gyrus, pars opercularis",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 35,
+      "key": "ifg_oper_R",
+      "name_ru": "Нижняя лобная извилина, покрышечная часть (прав.)",
+      "name_en": "Right Inferior Frontal Gyrus, pars opercularis",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 36,
+      "key": "temporal_pole_L",
+      "name_ru": "Височный полюс (лев.)",
+      "name_en": "Left Temporal Pole",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 37,
+      "key": "temporal_pole_R",
+      "name_ru": "Височный полюс (прав.)",
+      "name_en": "Right Temporal Pole",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 38,
+      "key": "stg_ant_L",
+      "name_ru": "Верхняя височная извилина, передняя часть (лев.)",
+      "name_en": "Left Superior Temporal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 39,
+      "key": "stg_ant_R",
+      "name_ru": "Верхняя височная извилина, передняя часть (прав.)",
+      "name_en": "Right Superior Temporal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 40,
+      "key": "stg_post_L",
+      "name_ru": "Верхняя височная извилина, задняя часть (лев.)",
+      "name_en": "Left Superior Temporal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 41,
+      "key": "stg_post_R",
+      "name_ru": "Верхняя височная извилина, задняя часть (прав.)",
+      "name_en": "Right Superior Temporal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 42,
+      "key": "mtg_ant_L",
+      "name_ru": "Средняя височная извилина, передняя часть (лев.)",
+      "name_en": "Left Middle Temporal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 43,
+      "key": "mtg_ant_R",
+      "name_ru": "Средняя височная извилина, передняя часть (прав.)",
+      "name_en": "Right Middle Temporal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 44,
+      "key": "mtg_post_L",
+      "name_ru": "Средняя височная извилина, задняя часть (лев.)",
+      "name_en": "Left Middle Temporal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 45,
+      "key": "mtg_post_R",
+      "name_ru": "Средняя височная извилина, задняя часть (прав.)",
+      "name_en": "Right Middle Temporal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 46,
+      "key": "mtg_occ_L",
+      "name_ru": "Средняя височная извилина, височно-затылочная часть (лев.)",
+      "name_en": "Left Middle Temporal Gyrus, temporooccipital part",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 47,
+      "key": "mtg_occ_R",
+      "name_ru": "Средняя височная извилина, височно-затылочная часть (прав.)",
+      "name_en": "Right Middle Temporal Gyrus, temporooccipital part",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 48,
+      "key": "itg_ant_L",
+      "name_ru": "Нижняя височная извилина, передняя часть (лев.)",
+      "name_en": "Left Inferior Temporal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 49,
+      "key": "itg_ant_R",
+      "name_ru": "Нижняя височная извилина, передняя часть (прав.)",
+      "name_en": "Right Inferior Temporal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 50,
+      "key": "itg_post_L",
+      "name_ru": "Нижняя височная извилина, задняя часть (лев.)",
+      "name_en": "Left Inferior Temporal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 51,
+      "key": "itg_post_R",
+      "name_ru": "Нижняя височная извилина, задняя часть (прав.)",
+      "name_en": "Right Inferior Temporal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 52,
+      "key": "itg_occ_L",
+      "name_ru": "Нижняя височная извилина, височно-затылочная часть (лев.)",
+      "name_en": "Left Inferior Temporal Gyrus, temporooccipital part",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 53,
+      "key": "itg_occ_R",
+      "name_ru": "Нижняя височная извилина, височно-затылочная часть (прав.)",
+      "name_en": "Right Inferior Temporal Gyrus, temporooccipital part",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 54,
+      "key": "postcentral_L",
+      "name_ru": "Постцентральная извилина (лев.)",
+      "name_en": "Left Postcentral Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 55,
+      "key": "postcentral_R",
+      "name_ru": "Постцентральная извилина (прав.)",
+      "name_en": "Right Postcentral Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 56,
+      "key": "spl_L",
+      "name_ru": "Верхняя теменная долька (лев.)",
+      "name_en": "Left Superior Parietal Lobule",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 57,
+      "key": "spl_R",
+      "name_ru": "Верхняя теменная долька (прав.)",
+      "name_en": "Right Superior Parietal Lobule",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 58,
+      "key": "smg_ant_L",
+      "name_ru": "Надкраевая извилина, передняя часть (лев.)",
+      "name_en": "Left Supramarginal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 59,
+      "key": "smg_ant_R",
+      "name_ru": "Надкраевая извилина, передняя часть (прав.)",
+      "name_en": "Right Supramarginal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 60,
+      "key": "smg_post_L",
+      "name_ru": "Надкраевая извилина, задняя часть (лев.)",
+      "name_en": "Left Supramarginal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 61,
+      "key": "smg_post_R",
+      "name_ru": "Надкраевая извилина, задняя часть (прав.)",
+      "name_en": "Right Supramarginal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 62,
+      "key": "angular_L",
+      "name_ru": "Угловая извилина (лев.)",
+      "name_en": "Left Angular Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 63,
+      "key": "angular_R",
+      "name_ru": "Угловая извилина (прав.)",
+      "name_en": "Right Angular Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 64,
+      "key": "loc_sup_L",
+      "name_ru": "Латеральная затылочная кора, верхняя часть (лев.)",
+      "name_en": "Left Lateral Occipital Cortex, superior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 65,
+      "key": "loc_sup_R",
+      "name_ru": "Латеральная затылочная кора, верхняя часть (прав.)",
+      "name_en": "Right Lateral Occipital Cortex, superior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 66,
+      "key": "loc_inf_L",
+      "name_ru": "Латеральная затылочная кора, нижняя часть (лев.)",
+      "name_en": "Left Lateral Occipital Cortex, inferior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 67,
+      "key": "loc_inf_R",
+      "name_ru": "Латеральная затылочная кора, нижняя часть (прав.)",
+      "name_en": "Right Lateral Occipital Cortex, inferior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 68,
+      "key": "intracalcarine_L",
+      "name_ru": "Кора шпорной борозды (лев.)",
+      "name_en": "Left Intracalcarine Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 69,
+      "key": "intracalcarine_R",
+      "name_ru": "Кора шпорной борозды (прав.)",
+      "name_en": "Right Intracalcarine Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 70,
+      "key": "sma_L",
+      "name_ru": "Дополнительная моторная область (SMA) (лев.)",
+      "name_en": "Left Juxtapositional Lobule Cortex (formerly Supplementary Motor Cortex)",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 71,
+      "key": "sma_R",
+      "name_ru": "Дополнительная моторная область (SMA) (прав.)",
+      "name_en": "Right Juxtapositional Lobule Cortex (formerly Supplementary Motor Cortex)",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 72,
+      "key": "subcallosal_L",
+      "name_ru": "Подмозолистая кора (лев.)",
+      "name_en": "Left Subcallosal Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 73,
+      "key": "subcallosal_R",
+      "name_ru": "Подмозолистая кора (прав.)",
+      "name_en": "Right Subcallosal Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 74,
+      "key": "paracingulate_L",
+      "name_ru": "Парапоясная извилина (лев.)",
+      "name_en": "Left Paracingulate Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 75,
+      "key": "paracingulate_R",
+      "name_ru": "Парапоясная извилина (прав.)",
+      "name_en": "Right Paracingulate Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 76,
+      "key": "acc_L",
+      "name_ru": "Передняя поясная кора (ACC) (лев.)",
+      "name_en": "Left Cingulate Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 77,
+      "key": "acc_R",
+      "name_ru": "Передняя поясная кора (ACC) (прав.)",
+      "name_en": "Right Cingulate Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 78,
+      "key": "pcc_L",
+      "name_ru": "Задняя поясная кора (PCC) (лев.)",
+      "name_en": "Left Cingulate Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 79,
+      "key": "pcc_R",
+      "name_ru": "Задняя поясная кора (PCC) (прав.)",
+      "name_en": "Right Cingulate Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 80,
+      "key": "precuneus_L",
+      "name_ru": "Предклинье (лев.)",
+      "name_en": "Left Precuneous Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 81,
+      "key": "precuneus_R",
+      "name_ru": "Предклинье (прав.)",
+      "name_en": "Right Precuneous Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 82,
+      "key": "cuneus_L",
+      "name_ru": "Клин (лев.)",
+      "name_en": "Left Cuneal Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 83,
+      "key": "cuneus_R",
+      "name_ru": "Клин (прав.)",
+      "name_en": "Right Cuneal Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 84,
+      "key": "phg_ant_L",
+      "name_ru": "Парагиппокампальная извилина, передняя часть (лев.)",
+      "name_en": "Left Parahippocampal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 85,
+      "key": "phg_ant_R",
+      "name_ru": "Парагиппокампальная извилина, передняя часть (прав.)",
+      "name_en": "Right Parahippocampal Gyrus, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 86,
+      "key": "phg_post_L",
+      "name_ru": "Парагиппокампальная извилина, задняя часть (лев.)",
+      "name_en": "Left Parahippocampal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 87,
+      "key": "phg_post_R",
+      "name_ru": "Парагиппокампальная извилина, задняя часть (прав.)",
+      "name_en": "Right Parahippocampal Gyrus, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 88,
+      "key": "lingual_L",
+      "name_ru": "Язычная извилина (лев.)",
+      "name_en": "Left Lingual Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 89,
+      "key": "lingual_R",
+      "name_ru": "Язычная извилина (прав.)",
+      "name_en": "Right Lingual Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 90,
+      "key": "tf_ant_L",
+      "name_ru": "Веретенообразная кора, передняя височная часть (лев.)",
+      "name_en": "Left Temporal Fusiform Cortex, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 91,
+      "key": "tf_ant_R",
+      "name_ru": "Веретенообразная кора, передняя височная часть (прав.)",
+      "name_en": "Right Temporal Fusiform Cortex, anterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 92,
+      "key": "tf_post_L",
+      "name_ru": "Веретенообразная кора, задняя височная часть (лев.)",
+      "name_en": "Left Temporal Fusiform Cortex, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 93,
+      "key": "tf_post_R",
+      "name_ru": "Веретенообразная кора, задняя височная часть (прав.)",
+      "name_en": "Right Temporal Fusiform Cortex, posterior division",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 94,
+      "key": "tof_L",
+      "name_ru": "Височно-затылочная веретенообразная кора (лев.)",
+      "name_en": "Left Temporal Occipital Fusiform Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 95,
+      "key": "tof_R",
+      "name_ru": "Височно-затылочная веретенообразная кора (прав.)",
+      "name_en": "Right Temporal Occipital Fusiform Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 96,
+      "key": "ofg_L",
+      "name_ru": "Затылочная веретенообразная извилина (лев.)",
+      "name_en": "Left Occipital Fusiform Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 97,
+      "key": "ofg_R",
+      "name_ru": "Затылочная веретенообразная извилина (прав.)",
+      "name_en": "Right Occipital Fusiform Gyrus",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 98,
+      "key": "frontal_oper_L",
+      "name_ru": "Лобная покрышка (лев.)",
+      "name_en": "Left Frontal Operculum Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 99,
+      "key": "frontal_oper_R",
+      "name_ru": "Лобная покрышка (прав.)",
+      "name_en": "Right Frontal Operculum Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 100,
+      "key": "central_oper_L",
+      "name_ru": "Центральная покрышка (лев.)",
+      "name_en": "Left Central Opercular Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 101,
+      "key": "central_oper_R",
+      "name_ru": "Центральная покрышка (прав.)",
+      "name_en": "Right Central Opercular Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 102,
+      "key": "parietal_oper_L",
+      "name_ru": "Теменная покрышка (лев.)",
+      "name_en": "Left Parietal Operculum Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 103,
+      "key": "parietal_oper_R",
+      "name_ru": "Теменная покрышка (прав.)",
+      "name_en": "Right Parietal Operculum Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 104,
+      "key": "planum_polare_L",
+      "name_ru": "Полярная площадка (лев.)",
+      "name_en": "Left Planum Polare",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 105,
+      "key": "planum_polare_R",
+      "name_ru": "Полярная площадка (прав.)",
+      "name_en": "Right Planum Polare",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 106,
+      "key": "heschl_L",
+      "name_ru": "Извилина Гешля (лев.)",
+      "name_en": "Left Heschl's Gyrus (includes H1 and H2)",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 107,
+      "key": "heschl_R",
+      "name_ru": "Извилина Гешля (прав.)",
+      "name_en": "Right Heschl's Gyrus (includes H1 and H2)",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 108,
+      "key": "planum_temporale_L",
+      "name_ru": "Височная площадка (лев.)",
+      "name_en": "Left Planum Temporale",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 109,
+      "key": "planum_temporale_R",
+      "name_ru": "Височная площадка (прав.)",
+      "name_en": "Right Planum Temporale",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 110,
+      "key": "supracalcarine_L",
+      "name_ru": "Надшпорная кора (лев.)",
+      "name_en": "Left Supracalcarine Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 111,
+      "key": "supracalcarine_R",
+      "name_ru": "Надшпорная кора (прав.)",
+      "name_en": "Right Supracalcarine Cortex",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 112,
+      "key": "occipital_pole_L",
+      "name_ru": "Затылочный полюс (лев.)",
+      "name_en": "Left Occipital Pole",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "L",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 113,
+      "key": "occipital_pole_R",
+      "name_ru": "Затылочный полюс (прав.)",
+      "name_en": "Right Occipital Pole",
+      "group": "cortical",
+      "source": "Harvard-Oxford cortical",
+      "hemisphere": "R",
+      "color": "#59bbdd"
+    },
+    {
+      "id": 114,
+      "key": "broca_L",
+      "name_ru": "≈ Область Брока (лев.)",
+      "name_en": "Broca's area (L)",
+      "group": "functional",
+      "source": "Harvard–Oxford: IFG pars triangularis + opercularis",
+      "hemisphere": "L",
+      "color": "#ffc76c"
+    },
+    {
+      "id": 115,
+      "key": "wernicke_L",
+      "name_ru": "≈ Область Вернике (лев.)",
+      "name_en": "Wernicke's area (L)",
+      "group": "functional",
+      "source": "Harvard–Oxford: posterior superior temporal gyrus",
+      "hemisphere": "L",
+      "color": "#ffc76c"
+    },
+    {
+      "id": 116,
+      "key": "dmpfc_L",
+      "name_ru": "≈ Дорсомедиальная ПФК (лев.)",
+      "name_en": "dmPFC (L)",
+      "group": "functional",
+      "source": "AAL3: Frontal_Sup_Medial_L",
+      "hemisphere": "L",
+      "color": "#ffc76c"
+    },
+    {
+      "id": 117,
+      "key": "dmpfc_R",
+      "name_ru": "≈ Дорсомедиальная ПФК (прав.)",
+      "name_en": "dmPFC (R)",
+      "group": "functional",
+      "source": "AAL3: Frontal_Sup_Medial_R",
+      "hemisphere": "R",
+      "color": "#ffc76c"
     }
   ],
-  "created_by": "build_head_model.py 1.0 git:c5281a9",
+  "created_by": "build_head_model.py 1.2 git:f0ed0a4",
   "notes_ru": [
     "Сегментация NYHead даунсэмплирована до 1 мм большинством голосов.",
     "Воздушные полости не мешируются: это отверстия с условием Неймана, физически эквивалентные изолятору.",
     "Ниже среза NYHead добавлен синтетический торс 100 мм с изотропной σ=0.30 См/м.",
     "Все проводимости изотропны и не зависят от частоты.",
-    "Поверхность коры взята из NYHead cortex75K без повторного меширования."
+    "Поверхность коры взята из NYHead cortex75K без повторного меширования.",
+    "Функциональные маски — анатомические приближения, перекрывающие основную разметку."
   ]
 }

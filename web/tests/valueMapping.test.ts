@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lutColor } from '../src/viz/colormaps';
 import { defaultMontage } from '../src/core/montage';
-import { displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord } from '../src/viz/valueMapping';
+import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord } from '../src/viz/valueMapping';
 
 describe('surfaceColorCoord', () => {
   it('dc_signed без нормали всегда нейтральный', () => {
@@ -59,5 +59,29 @@ describe('sceneScale', () => {
 
   it('без данных возвращает undefined', () => {
     expect(sceneScale({}, 0, defaultMontage, display, tissues)).toBeUndefined();
+  });
+});
+
+
+describe('ac_normal mapping', () => {
+  const display = {
+    quantity: 'E' as const, component: 'ac_normal' as const, acMetric: 'rms' as const,
+    scaleMode: 'auto_p99' as const, scaleMax: 1, cortexOpacity: 1, skinOpacity: 0.18, smoothCortex: false,
+    slices: { x: { enabled: false, offset: 0 }, y: { enabled: false, offset: 0 }, z: { enabled: false, offset: 0 } },
+    jUnit: 'A_m2' as const,
+  };
+  it('sampleScalars берёт модуль нормальной компоненты', () => {
+    const samples = new Float32Array([4, 0, 2, 1, -0.5]);
+    const m = { ...defaultMontage, mode: 'hf_trns' as const, current_unit: 'peak' as const, current_mA: 2, crest_factor: 2 };
+    expect(sampleScalars(samples, 5, m, display, [{ id: 4, sigma: 0.3 }])[0]).toBeCloseTo(0.5);
+  });
+  it('surfaceColorCoord требует нормаль и использует модуль', () => {
+    expect(surfaceColorCoord(-1, 1, 'ac_normal', true)).toBe(1);
+    expect(surfaceColorCoord(-1, 1, 'ac_normal', false)).toBe(0);
+    expect(colorMapFor('ac_normal')).toBe('warm');
+  });
+  it('nodeScalarValues без surfaceEn возвращает NaN', () => {
+    const out = nodeScalarValues(new Float32Array([1, 0, 0]), undefined, 1, defaultMontage, display, 0.3);
+    expect(Number.isFinite(out[0])).toBe(false);
   });
 });

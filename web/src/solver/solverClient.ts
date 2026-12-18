@@ -43,7 +43,9 @@ export class SolverClient {
     }
     const tetRoi = model.tetRoi?.slice();
     if (tetRoi) transfer.push(tetRoi.buffer);
-    return this.call({ cmd: 'init', nodes, tets, tetTissue, tissueSigma: sigma, gmTissue, cortexXyz, cortexNormals, tetRoi }, transfer);
+    const tetFunctional = model.tetFunctional?.slice();
+    if (tetFunctional) transfer.push(tetFunctional.buffer);
+    return this.call({ cmd: 'init', nodes, tets, tetTissue, tissueSigma: sigma, gmTissue, cortexXyz, cortexNormals, tetRoi, tetFunctional }, transfer);
   }
 
   selectElectrode(spec: unknown): Promise<Uint32Array> { return this.call({ cmd: 'selectElectrode', spec }); }
@@ -59,6 +61,7 @@ export class SolverClient {
   samplePoints(xyz: Float32Array): Promise<Float32Array> { const a=xyz.slice(); return this.call({ cmd: 'samplePoints', xyz: a }, [a.buffer]); }
   roiPointTets(xyz: Float32Array, roiId: number): Promise<Uint32Array> { const a=xyz.slice(); return this.call({ cmd: 'roiPointTets', xyz: a, roiId }, [a.buffer]); }
   sampleTets(tets: Uint32Array): Promise<Float32Array> { const a=tets.slice(); return this.call({ cmd: 'sampleTets', tets: a }, [a.buffer]); }
+  sampleTetsEn(tets: Uint32Array, normals: Float32Array): Promise<Float32Array> { const a=tets.slice(), b=normals.slice(); return this.call({ cmd: 'sampleTetsEn', tets: a, normals: b }, [a.buffer,b.buffer]); }
   samplePointsEn(xyz: Float32Array, normals: Float32Array): Promise<Float32Array> { const a=xyz.slice(), b=normals.slice(); return this.call({ cmd: 'samplePointsEn', xyz: a, normals: b }, [a.buffer,b.buffer]); }
   version(): Promise<string> { return this.call({ cmd: 'version' }); }
   terminate() { this.worker.terminate(); }

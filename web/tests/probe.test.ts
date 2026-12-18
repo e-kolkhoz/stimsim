@@ -77,5 +77,9 @@ describe('formatProbeReadout', () => {
     expect(r.eRms).toBeCloseTo(0.1);
     expect(r.jRms).not.toBe(0);
     expect(r.eRms).not.toBe(0);
+    expect(r.jNPeak).toBeCloseTo(0.03);
+    expect(r.jNRms).toBeCloseTo(0.015);
+    expect(r.eNPeak).toBeCloseTo(0.1);
+    expect(r.eNRms).toBeCloseTo(0.05);
   });
 });

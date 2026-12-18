@@ -38,7 +38,7 @@ export function nearestScalpLandmarks(point: [number, number, number], landmarks
 
 type ProbeReadout =
   | { mode: 'tdcs'; jUnitLabel: string; jAbs: number; eAbs: number; jSigned?: number; eSigned?: number }
-  | { mode: 'hf_trns'; jUnitLabel: string; jRms: number; jPeak: number; eRms: number; ePeak: number };
+  | { mode: 'hf_trns'; jUnitLabel: string; jRms: number; jPeak: number; eRms: number; ePeak: number; jNRms?: number; jNPeak?: number; eNRms?: number; eNPeak?: number };
 
 export function formatProbeReadout(probe: ProbeInfo, montage: MontageSpec, jUnit: 'A_m2' | 'mA_cm2'): ProbeReadout {
   const sig = signalMetrics(montage);
@@ -63,5 +63,9 @@ export function formatProbeReadout(probe: ProbeInfo, montage: MontageSpec, jUnit
     jPeak: probe.jMag1mA * sig.scaleAc.peak * jConv,
     eRms: probe.eMag1mA * sig.scaleAc.rms,
     ePeak: probe.eMag1mA * sig.scaleAc.peak,
+    jNRms: probe.jN1mA !== undefined ? Math.abs(probe.jN1mA) * sig.scaleAc.rms * jConv : undefined,
+    jNPeak: probe.jN1mA !== undefined ? Math.abs(probe.jN1mA) * sig.scaleAc.peak * jConv : undefined,
+    eNRms: probe.eN1mA !== undefined ? Math.abs(probe.eN1mA) * sig.scaleAc.rms : undefined,
+    eNPeak: probe.eN1mA !== undefined ? Math.abs(probe.eN1mA) * sig.scaleAc.peak : undefined,
   };
 }

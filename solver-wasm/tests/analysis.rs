@@ -1,7 +1,7 @@
 use std::collections::HashMap;
 use stimsim_solver::analysis::{
     extract_tissue_surface, node_values_in_tissue, prepare_tissue_points, roi_point_tets, sample_plane_in_mesh, sample_point_in_mesh,
-    sample_points_in_mesh, sample_points_in_tissue, sample_prepared_tissue_points, sample_tets, select_electrode_faces, select_electrode_faces_weighted,
+    sample_points_in_mesh, sample_points_in_tissue, sample_prepared_tissue_points, sample_tets, sample_tets_en, select_electrode_faces, select_electrode_faces_weighted,
     surface_normal_component, ElectrodeSelectionSpec, SpatialGrid, NO_TET,
 };
 use stimsim_solver::binio::StimsimBin;
@@ -342,4 +342,21 @@ fn test_fractional_rect_area_and_tissue_fallback() {
     let grid = SpatialGrid::new(&mesh);
     let out = sample_points_in_tissue(&mesh, &grid, &sol, &xyz, &normals, 1, &[1.0, 0.5, 1.5, 2.0, 3.0], 4.0);
     assert!(out.chunks_exact(5).all(|x| x[0] == 1.0), "not all samples in brain");
+}
+
+#[test]
+fn test_sample_tets_en() {
+    let mesh = load();
+    let (_, _, sol) = test_solution(&mesh);
+    let ti = 0u32;
+    let n = [0.0f32, 0.0, 1.0];
+    let out = sample_tets_en(&mesh, &sol, &[ti, ti, NO_TET], &[n[0], n[1], n[2], -n[0], -n[1], -n[2], 0.0, 0.0, 0.0]);
+    assert_eq!(out.len(), 15);
+    let e = sol.e_tet[ti as usize];
+    let expected = -(e[2]) as f32;
+    assert!((out[4] - expected).abs() < 1e-6);
+    let em = (e[0] * e[0] + e[1] * e[1] + e[2] * e[2]).sqrt() as f32;
+    assert!(out[4].abs() <= em + 1e-6);
+    assert!((out[9] + out[4]).abs() < 1e-6);
+    assert!(out[10..15].iter().all(|x| x.is_nan()));
 }

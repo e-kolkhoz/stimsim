@@ -54,6 +54,10 @@ function electrodeBasis(center: V3, normal: V3, rotDeg: number) {
   return { center, n, u: ur, v: vr };
 }
 
+export function electrodeThicknessMm(contact: ElectrodeSpec['contact']): number {
+  return contact === 'gel' ? 2 : 10;
+}
+
 /**
  * Объёмный электрод, повторяющий локальную форму кожи. Координаты результата —
  * мировые миллиметры исходной сетки, дополнительный transform не нужен.
@@ -63,7 +67,7 @@ export function buildConformalElectrodeGeometry(
   skinIndices: Uint32Array,
   centerIn: V3,
   normalIn: V3,
-  spec: Pick<ElectrodeSpec, 'shape' | 'd_mm' | 'w_mm' | 'h_mm' | 'rot_deg'>,
+  spec: Pick<ElectrodeSpec, 'shape' | 'd_mm' | 'w_mm' | 'h_mm' | 'rot_deg' | 'contact'>,
 ): THREE.BufferGeometry | null {
   const center = centerIn;
   const normal = normalize(normalIn);
@@ -163,12 +167,13 @@ export function buildConformalElectrodeGeometry(
     hitNormals.push(normalize(add(mul(tn, 0.7), mul(basis.n, 0.3))));
   }
 
+  const thickness = electrodeThicknessMm(spec.contact);
   const npts = pts2.length;
   const positions = new Float32Array(npts * 2 * 3);
   for (let i = 0; i < npts; i++) {
     const nl = hitNormals[i];
-    const bottom = add(hitPoints[i], mul(nl, -0.5));
-    const top = add(hitPoints[i], mul(nl, 3.0));
+    const bottom = hitPoints[i];
+    const top = add(hitPoints[i], mul(nl, thickness));
     positions.set(bottom, i * 3);
     positions.set(top, (npts + i) * 3);
   }

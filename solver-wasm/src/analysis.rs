@@ -499,6 +499,25 @@ pub fn sample_tets(mesh: &Mesh, solution: &Solution, tets: &[u32]) -> Vec<f32> {
     out
 }
 
+/// Samples tetrahedron centroids as stride-5 records [tissue_id, phi, |E|, |J|, E_n].
+pub fn sample_tets_en(mesh: &Mesh, solution: &Solution, tets: &[u32], normals: &[f32]) -> Vec<f32> {
+    assert_eq!(normals.len(), tets.len() * 3);
+    let mut out = vec![f32::NAN; tets.len() * 5];
+    for (i, &ti) in tets.iter().enumerate() {
+        let ti = ti as usize;
+        if ti >= mesh.tets.len() {
+            continue;
+        }
+        let c = tet_centroid(mesh, ti);
+        let s = sample_at_tet(mesh, solution, ti, c);
+        let e = solution.e_tet[ti];
+        let en = -(e[0] * (normals[i * 3] as f64) + e[1] * (normals[i * 3 + 1] as f64) + e[2] * (normals[i * 3 + 2] as f64)) as f32;
+        out[i * 5..i * 5 + 4].copy_from_slice(&s[..4]);
+        out[i * 5 + 4] = en;
+    }
+    out
+}
+
 
 #[derive(Clone, Copy, Debug)]
 pub struct PreparedTissuePoint {

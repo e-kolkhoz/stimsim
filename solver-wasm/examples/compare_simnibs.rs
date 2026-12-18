@@ -27,7 +27,7 @@ fn stats(v: &mut Vec<f64>) -> (f64, f64, f64, f64, f64) {
 
 fn main() -> Result<(), Box<dyn std::error::Error>> {
     let root = std::path::PathBuf::from("..");
-    let bin = StimsimBin::open(root.join("web/public/assets/head-v1.1.bin"))?;
+    let bin = StimsimBin::open(root.join("web/public/assets/head-v1.2.bin"))?;
     let mesh = bin.mesh()?;
     let manifest: Manifest = serde_json::from_str(&std::fs::read_to_string(root.join("web/public/assets/model-head.json"))?)?;
     let gm_id = manifest.tissues.iter().find(|t| t.name == "gm").unwrap().id;

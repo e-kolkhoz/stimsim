@@ -27,7 +27,7 @@ export interface ModelManifest {
   n_tets: number;
   tissues: Tissue[];
   landmarks: Landmark[];
-  rois: { id:number; key:string; name_ru:string; group:string; source:string; hemisphere:string; color:string }[];
+  rois: { id:number; key:string; name_ru:string; name_en?:string; group:string; source:string; hemisphere:string; color:string }[];
 }
 
 
@@ -50,7 +50,10 @@ export interface MeshBundle {
   cortexTris?: Uint32Array;
   cortexNormals?: Float32Array;
   cortexRoi?: Uint16Array;
-  roiSurfaces: Record<string, { verts: Float32Array; tris: Uint32Array }>;
+  tetFunctional?: Uint16Array;
+  cortexFunctional?: Uint16Array;
+  cortexLeft?: Uint8Array;
+  roiSurfaces: Record<string, { verts: Float32Array; tris: Uint32Array; normals?: Float32Array }>;
 }
 
 export type ElectrodeShape = 'circle' | 'rect';
@@ -77,7 +80,7 @@ export interface MontageSpec {
 
 export interface DisplayState {
   quantity: 'J' | 'E';
-  component: 'dc_signed' | 'dc_abs' | 'ac';
+  component: 'dc_signed' | 'dc_abs' | 'ac' | 'ac_normal';
   acMetric: 'rms' | 'peak' | 'p2p';
   scaleMode: 'auto_p99' | 'manual';
   scaleMax: number;
@@ -106,6 +109,12 @@ export interface ProbeInfo {
   tissueId: number;
   targetName: string;
   zoneName?: string;
+  zoneNameEn?: string;
+  zoneKey?: string;
+  functionalZoneName?: string;
+  functionalZoneNameEn?: string;
+  functionalZoneKey?: string;
+  normalKind?: 'cortex' | 'envelope';
   nearestLandmarks: NearestLandmark[];
   eMag1mA: number;
   jMag1mA: number;
