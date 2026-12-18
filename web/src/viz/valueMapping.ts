@@ -114,6 +114,12 @@ export function colorMapFor(component: Display['component']): 'diverging' | 'seq
   return 'warm';
 }
 
+export function highlightColorsFor(component: Display['component']): { color: string; emissive: string; marker: string } {
+  if (component === 'dc_signed') return { color: '#ffe066', emissive: '#ffb703', marker: '#f4e04d' };
+  if (component === 'dc_abs') return { color: '#f5a3ff', emissive: '#e879f9', marker: '#f472ff' };
+  return { color: '#7dd3fc', emissive: '#38bdf8', marker: '#38bdf8' };
+}
+
 export function unitLabel(display: Display): string {
   if (display.quantity === 'E') return 'В/м';
   return display.jUnit === 'mA_cm2' ? 'мА/см²' : 'А/м²';

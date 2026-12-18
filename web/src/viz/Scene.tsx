@@ -6,7 +6,7 @@ import { signalMetrics } from '../core/signal';
 import { probeAt, requestPlane } from '../ui/controller';
 import { nearestTriangleVertex } from '../ui/probe';
 import { useStore } from '../ui/store';
-import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord, unitLabel } from './valueMapping';
+import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord, unitLabel, highlightColorsFor } from './valueMapping';
 import { lutColor, normalizedPositive, normalizedSigned } from './colormaps';
 import { bboxCenterSize, surfaceGeometry } from './geometry';
 import { buildConformalElectrodeGeometry, electrodeThicknessMm } from './electrodeMesh';
@@ -288,7 +288,7 @@ function SampledSurface({ verts, tris, refNormals, samples, stride, opacity, fal
   const order = renderOrder ?? (opacity < 0.99 ? 5 : 0);
   return (
     <mesh geometry={geometry} onClick={probeTarget ? click : undefined} visible={visible && opacity > 0} renderOrder={order} frustumCulled={false}>
-      <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 0.99} roughness={0.68} metalness={0.02} emissive={highlighted ? '#ffd166' : '#000000'} emissiveIntensity={highlighted ? 0.32 : 0} clippingPlanes={clipping} side={THREE.DoubleSide} />
+      <meshStandardMaterial key={samples ? 'colored' : 'plain'} color={samples ? '#ffffff' : fallbackColor} vertexColors={!!samples} transparent={opacity < 1} opacity={opacity} depthWrite={opacity >= 0.99} roughness={0.68} metalness={0.02} emissive={highlighted ? highlightColorsFor(display.component).emissive : '#000000'} emissiveIntensity={highlighted ? 0.32 : 0} clippingPlanes={clipping} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -372,9 +372,10 @@ function CortexRoiOverlay() {
   }, [model, highlightKey, cortexVisible.left, cortexVisible.right, display.cortexOpacity]);
   useEffect(() => () => geometry?.dispose(), [geometry]);
   if (!geometry) return null;
+  const hl = highlightColorsFor(display.component);
   return (
     <mesh geometry={geometry} renderOrder={8} raycast={() => null} frustumCulled={false}>
-      <meshStandardMaterial color="#ffe066" emissive="#ffb703" emissiveIntensity={0.35} transparent opacity={0.38} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={clipping} side={THREE.DoubleSide} />
+      <meshStandardMaterial color={hl.color} emissive={hl.emissive} emissiveIntensity={0.35} transparent opacity={0.38} depthWrite={false} polygonOffset polygonOffsetFactor={-2} polygonOffsetUnits={-2} clippingPlanes={clipping} side={THREE.DoubleSide} />
     </mesh>
   );
 }
@@ -382,11 +383,12 @@ function CortexRoiOverlay() {
 
 function ProbeMarker() {
   const probe = useStore((s) => s.probe);
+  const component = useStore((s) => s.display.component);
   if (!probe || !Number.isFinite(probe.tissueId)) return null;
   return (
     <mesh position={probe.point} renderOrder={99}>
       <sphereGeometry args={[1.8, 16, 16]} />
-      <meshBasicMaterial color="#f4e04d" depthTest={false} />
+      <meshBasicMaterial color={highlightColorsFor(component).marker} depthTest={false} />
     </mesh>
   );
 }

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { lutColor } from '../src/viz/colormaps';
 import { defaultMontage } from '../src/core/montage';
-import { colorMapFor, displayScale, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord } from '../src/viz/valueMapping';
+import { colorMapFor, displayScale, highlightColorsFor, nodeScalarValues, sampleScalars, sceneScale, surfaceColorCoord } from '../src/viz/valueMapping';
 
 describe('surfaceColorCoord', () => {
   it('dc_signed без нормали всегда нейтральный', () => {
@@ -83,5 +83,16 @@ describe('ac_normal mapping', () => {
   it('nodeScalarValues без surfaceEn возвращает NaN', () => {
     const out = nodeScalarValues(new Float32Array([1, 0, 0]), undefined, 1, defaultMontage, display, 0.3);
     expect(Number.isFinite(out[0])).toBe(false);
+  });
+});
+
+describe('highlightColorsFor', () => {
+  it('даёт контрастные цвета для трёх палитр', () => {
+    expect(highlightColorsFor('dc_signed')).toEqual({ color: '#ffe066', emissive: '#ffb703', marker: '#f4e04d' });
+    expect(highlightColorsFor('dc_abs')).toEqual({ color: '#f5a3ff', emissive: '#e879f9', marker: '#f472ff' });
+    expect(highlightColorsFor('ac')).toEqual({ color: '#7dd3fc', emissive: '#38bdf8', marker: '#38bdf8' });
+    expect(highlightColorsFor('ac_normal')).toEqual(highlightColorsFor('ac'));
+    expect(highlightColorsFor('dc_signed').color).not.toBe(highlightColorsFor('dc_abs').color);
+    expect(highlightColorsFor('dc_abs').color).not.toBe(highlightColorsFor('ac').color);
   });
 });
